@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>通用动作/格斗视频提示词复用生成器</title>
+<style>
+  :root {
+    --bg: #F8F6F1;
+    --surface: #FFFFFF;
+    --surface-alt: #F1EFEA;
+    --border: #D6D0C4;
+    --text: #1A1D24;
+    --text-muted: #525866;
+    --accent: #1E40AF;
+    --accent-hover: #1E3A8A;
+    --accent-soft: #EFF4FF;
+    --pass: #0F766E;
+    --pass-bg: #ECFDF5;
+    --warn: #B45309;
+    --warn-bg: #FFFBEB;
+    --err: #B91C1C;
+    --err-bg: #FEF2F2;
+    --radius: 12px;
+    --shadow: 0 2px 10px rgba(26, 29, 36, 0.06);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    font-size: 19px;
+    line-height: 1.6;
+    overflow-x: clip;
+  }
+  .topbar {
+    background: var(--surface);
+    border-bottom: 2px solid var(--border);
+    padding: 18px 24px;
+  }
+  .topbar-inner {
+    max-width: 1680px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 28px;
+    line-height: 1.25;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+  .subtitle {
+    font-size: 18px;
+    color: var(--text-muted);
+  }
+  .preset-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  .preset-label {
+    font-weight: 700;
+    color: var(--text);
+    margin-right: 4px;
+  }
+  button, select, input, textarea {
+    font-family: inherit;
+    font-size: 19px;
+    color: var(--text);
+  }
+  .btn {
+    border: 2px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 9px 16px;
+    border-radius: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    line-height: 1.3;
+  }
+  .btn:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #FFFFFF;
+  }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #FFFFFF;
+  }
+  .btn-primary:hover {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+  .btn-sm {
+    padding: 6px 12px;
+    font-size: 17px;
+    border-radius: 8px;
+  }
+  .btn-danger {
+    color: var(--err);
+    border-color: #FECACA;
+    background: #FFF5F5;
+  }
+  .btn-danger:hover {
+    background: var(--err-bg);
+    border-color: var(--err);
+  }
+  .spacer { flex: 1 1 auto; }
+
+  .workspace {
+    max-width: 1680px;
+    margin: 20px auto 48px;
+    padding: 0 24px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(440px, 0.88fr);
+    gap: 22px;
+    align-items: start;
+  }
+  @media (max-width: 1180px) {
+    .workspace {
+      grid-template-columns: 1fr;
+    }
+    .right-pane {
+      position: static !important;
+    }
+  }
+
+  .left-pane {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .right-pane {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  details.card > summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 16px 20px;
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--border);
+    font-size: 22px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    user-select: none;
+  }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card:not([open]) > summary { border-bottom: none; }
+  .summary-hint {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .card-body {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+  @media (max-width: 720px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .field label {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .field small {
+    font-size: 16px;
+    color: var(--text-muted);
+  }
+  input[type="text"], input[type="number"], select, textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    background: #FFFFFF;
+    line-height: 1.5;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.14);
+  }
+  textarea {
+    resize: vertical;
+    min-height: 112px;
+  }
+
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--accent-soft);
+    border: 1px solid #BFDBFE;
+    border-radius: 8px;
+    font-weight: 700;
+  }
+  .check-row input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .char-box {
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    background: #FCFBF9;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .char-title {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--accent);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+  }
+
+  .rhythm-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    padding-bottom: 10px;
+    border-bottom: 1px dashed var(--border);
+  }
+  .shot-card {
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    background: #FCFBF9;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .shot-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    justify-content: space-between;
+  }
+  .shot-badge {
+    font-size: 19px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+  .shot-actions-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .action-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .action-num {
+    min-width: 68px;
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+
+  .lint-card, .output-card {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .panel-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .panel-title {
+    margin: 0;
+    font-size: 23px;
+    font-weight: 800;
+  }
+  .badge-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .pill {
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 17px;
+    font-weight: 800;
+    border: 1px solid transparent;
+  }
+  .pill-pass { color: var(--pass); background: var(--pass-bg); border-color: #A7F3D0; }
+  .pill-warn { color: var(--warn); background: var(--warn-bg); border-color: #FDE68A; }
+  .pill-err  { color: var(--err);  background: var(--err-bg);  border-color: #FECACA; }
+
+  .lint-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 280px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .lint-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 18px;
+    border: 1px solid var(--border);
+  }
+  .lint-item.ERROR { background: var(--err-bg); border-color: #FCA5A5; }
+  .lint-item.WARN  { background: var(--warn-bg); border-color: #FCD34D; }
+  .lint-item.PASS  { background: #F7FAF9; border-color: #D1FAE5; }
+  .lint-tag {
+    font-weight: 800;
+    min-width: 68px;
+  }
+  .lint-item.ERROR .lint-tag { color: var(--err); }
+  .lint-item.WARN  .lint-tag { color: var(--warn); }
+  .lint-item.PASS  .lint-tag { color: var(--pass); }
+
+  .tab-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .output-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #outputPrompt {
+    min-height: 460px;
+    font-family: "Cascadia Mono", "Consolas", "Microsoft YaHei", monospace;
+    font-size: 18px;
+    line-height: 1.65;
+    background: #FCFBF9;
+    color: var(--text);
+  }
+  .info-box {
+    background: var(--surface-alt);
+    border-left: 4px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 17px;
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="title-row">
+      <h1>通用动作/格斗视频提示词复用生成器</h1>
+      <div class="subtitle">6 模块解耦替换 · Gate 0 画风物理联动 · 10 项实时防翻车体检 · 三引擎一键导出</div>
+    </div>
+    <div class="preset-bar">
+      <span class="preset-label">一键示例预设：</span>
+      <div id="presetButtons" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+      <div class="spacer"></div>
+      <button class="btn" id="btnImportJson" type="button">导入 JSON</button>
+      <input type="file" id="fileImportInput" accept=".json" style="display:none" />
+      <button class="btn" id="btnExportJson" type="button">导出 JSON</button>
+      <button class="btn" id="btnResetPreset" type="button">重置当前预设</button>
+    </div>
+  </div>
+</header>
+
+<main class="workspace">
+  <!-- 左侧 6 模块编辑器 -->
+  <section class="left-pane">
+
+    <!-- 模块 1：画风物理包 -->
+    <details class="card" open>
+      <summary>
+        <span>1. 画风物理包（Gate 0 联动控制）</span>
+        <span class="summary-hint" id="sumStyle"></span>
+      </summary>
+      <div class="card-body">
+        <div class="grid-2">
+          <div class="field">
+            <label for="stylePackSelect">选择画风物理包</label>
+            <select id="stylePackSelect"></select>
+          </div>
+          <div class="field">
+            <label for="metaTitle">项目 / 预设标题</label>
+            <input type="text" id="metaTitle" />
+          </div>
+        </div>
+        <label class="check-row">
+          <input type="checkbox" id="autoLinkStyle" checked />
+          <span>切画风时自动联动物理渲染、拖尾形态、三级碰撞与画风负面禁词</span>
+        </label>
+        <div class="field">
+          <label for="styleRenderBase">渲染基底（随画风包联动，可微调覆盖）</label>
+          <textarea id="styleRenderBase"></textarea>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="styleCameraLang">镜头语言基调</label>
+            <textarea id="styleCameraLang"></textarea>
+          </div>
+          <div class="field">
+            <label for="styleCharTex">人物材质质感</label>
+            <textarea id="styleCharTex"></textarea>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <!-- 模块 2：场景与交互媒介 -->
+    <details class="card" open>
+      <summary>
+        <span>2. 场景与物理交互媒介</span>
+        <span class="summary-hint" id="sumScene"></span>
+      </summary>
+      <div class="card-body">
+        <div class="grid-2">
+          <div class="field">
+            <label for="sceneName">场景简称</label>
+            <input type="text" id="sceneName" />
+          </div>
+          <div class="field">
+            <label for="sceneLighting">光照与影调</label>
+            <input type="text" id="sceneLighting" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="sceneDesc">完整场景与氛围描写</label>
+          <textarea id="sceneDesc"></textarea>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="sceneGround">地面交互媒介（对应 <code>{{GROUND}}</code>）</label>
+            <input type="text" id="sceneGround" />
+          </div>
+          <div class="field">
+            <label for="sceneAir">空中飘浮物（对应 <code>{{AIR}}</code>）</label>
+            <input type="text" id="sceneAir" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="sceneSfx">动作同步音效词（用中文顿号「、」或逗号分隔）</label>
+          <input type="text" id="sceneSfx" />
+        </div>
+      </div>
+    </details>
+
+    <!-- 模块 3：角色 A / B 资产卡 -->
+    <details class="card" open>
+      <summary>
+        <span>3. 角色 A / B 资产卡（单源锁瞳色与双色板）</span>
+        <span class="summary-hint" id="sumChars"></span>
+      </summary>
+      <div class="card-body">
+        <div class="info-box">
+          分镜中支持占位符 <code>{{A_NAME}}</code>、<code>{{B_NAME}}</code>、<code>{{A_EYE}}</code>、<code>{{A_COLORS}}</code>、<code>{{B_COLORS}}</code>、<code>{{ULT_MOTIF}}</code>，改一处自动同步全片。
+        </div>
+        <div class="grid-2">
+          <!-- 角色 A -->
+          <div class="char-box">
+            <div class="char-title">角色 A（主攻方）</div>
+            <div class="grid-2">
+              <div class="field"><label>姓名/称号</label><input type="text" id="aName" /></div>
+              <div class="field"><label>定位标签</label><input type="text" id="aRoleTag" /></div>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label>唯一瞳色（防漂移）</label><input type="text" id="aEye" /></div>
+              <div class="field"><label>参考图编号（可选）</label><input type="text" id="aRef" placeholder="如：1" /></div>
+            </div>
+            <div class="field"><label>物种 / 体型</label><input type="text" id="aSpecies" /></div>
+            <div class="field"><label>面容特征</label><input type="text" id="aAppear" /></div>
+            <div class="field"><label>服饰与随身道具</label><textarea id="aOutfit"></textarea></div>
+            <div class="field"><label>兵器 / 战斗体系</label><textarea id="aWeapon"></textarea></div>
+            <div class="field"><label>大招专属意象（<code>{{ULT_MOTIF}}</code>）</label><input type="text" id="aUlt" /></div>
+            <div class="field"><label>主角色板（顿号或逗号分隔，严禁与 B 重色）</label><input type="text" id="aPalette" /></div>
+          </div>
+
+          <!-- 角色 B -->
+          <div class="char-box">
+            <div class="char-title">角色 B（受击 / 对抗方）</div>
+            <div class="grid-2">
+              <div class="field"><label>姓名/称号</label><input type="text" id="bName" /></div>
+              <div class="field"><label>定位标签</label><input type="text" id="bRoleTag" /></div>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label>唯一瞳色</label><input type="text" id="bEye" /></div>
+              <div class="field"><label>参考图编号（可选）</label><input type="text" id="bRef" placeholder="如：2" /></div>
+            </div>
+            <div class="field"><label>物种 / 体型</label><input type="text" id="bSpecies" /></div>
+            <div class="field"><label>面容特征</label><input type="text" id="bAppear" /></div>
+            <div class="field"><label>服饰与随身道具</label><textarea id="bOutfit"></textarea></div>
+            <div class="field"><label>兵器 / 战斗体系</label><textarea id="bWeapon"></textarea></div>
+            <div class="field"><label>受击反应基调</label><input type="text" id="bReaction" /></div>
+            <div class="field"><label>反派色板（顿号或逗号分隔）</label><input type="text" id="bPalette" /></div>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <!-- 模块 4：特效配比与拖尾规则 -->
+    <details class="card">
+      <summary>
+        <span>4. 特效配比与拖尾白名单</span>
+        <span class="summary-hint" id="sumVfx"></span>
+      </summary>
+      <div class="card-body">
+        <div class="grid-3">
+          <div class="field"><label>流体特效 %</label><input type="number" id="ratioFluid" min="0" max="100" /></div>
+          <div class="field"><label>粒子特效 %</label><input type="number" id="ratioParticle" min="0" max="100" /></div>
+          <div class="field"><label>环境飘浮物 %</label><input type="number" id="ratioEnv" min="0" max="100" /></div>
+        </div>
+        <div class="field"><label>主角拖尾规则</label><textarea id="heroTrail"></textarea></div>
+        <div class="field"><label>反派受击拖尾规则</label><textarea id="villainTrail"></textarea></div>
+        <div class="field"><label>拖尾禁止白名单</label><input type="text" id="trailBan" /></div>
+      </div>
+    </details>
+
+    <!-- 模块 5：逐镜头分镜网格 -->
+    <details class="card" open>
+      <summary>
+        <span>5. 动作节拍分镜网格（每镜建议 ≤3 动作）</span>
+        <span class="summary-hint" id="sumShots"></span>
+      </summary>
+      <div class="card-body">
+        <div class="rhythm-bar">
+          <span style="font-weight:700;">快速切换节拍骨架：</span>
+          <button class="btn btn-sm" type="button" data-rhythm="10_24">10镜·24s 碾压收尾</button>
+          <button class="btn btn-sm" type="button" data-rhythm="6_15">6镜·15s 即梦稳出</button>
+          <button class="btn btn-sm" type="button" data-rhythm="8_20">8镜·20s 双强逆转</button>
+          <div class="spacer"></div>
+          <button class="btn btn-primary btn-sm" id="btnAddShot" type="button">+ 新增镜头</button>
+        </div>
+        <div id="shotsContainer" style="display:flex;flex-direction:column;gap:14px;"></div>
+      </div>
+    </details>
+
+    <!-- 模块 6：额外负面词条 -->
+    <details class="card">
+      <summary>
+        <span>6. 额外负面词条（动态负面会自动拼接）</span>
+        <span class="summary-hint">每行一条</span>
+      </summary>
+      <div class="card-body">
+        <div class="info-box">
+          地面媒介（{{GROUND}}）、空中飘浮物（{{AIR}}）、双方色板、画风黑名单及大招意象会自动同步进【统一负面提示词】，无需手工重写，切题材永不残留旧词。
+        </div>
+        <div class="field">
+          <label for="extraBans">附加项目专属禁词（每行一条）</label>
+          <textarea id="extraBans" rows="4"></textarea>
+        </div>
+      </div>
+    </details>
+
+  </section>
+
+  <!-- 右侧：实时体检 + 3 引擎导出 -->
+  <aside class="right-pane">
+
+    <div class="card lint-card">
+      <div class="panel-header">
+        <h2 class="panel-title">实时防翻车体检（10 项门禁）</h2>
+        <div class="badge-group" id="lintBadges"></div>
+      </div>
+      <div class="lint-list" id="lintList"></div>
+    </div>
+
+    <div class="card output-card">
+      <div class="panel-header">
+        <h2 class="panel-title">编译成品提示词</h2>
+        <div class="subtitle" id="outputStats"></div>
+      </div>
+      <div class="tab-bar" id="modeTabs">
+        <button class="btn btn-sm active" data-mode="full" type="button">即梦 / Seedance 整段版</button>
+        <button class="btn btn-sm" data-mode="split" type="button">即梦 / Seedance 拆卡分段</button>
+        <button class="btn btn-sm" data-mode="h3" type="button">A机 MiniMax H3 净版短卡</button>
+      </div>
+      <div class="output-toolbar">
+        <button class="btn btn-primary" id="btnCopy" type="button">一键复制成品</button>
+        <button class="btn" id="btnDownloadTxt" type="button">下载 .txt</button>
+        <span id="copyFeedback" style="font-weight:700;color:var(--pass);"></span>
+      </div>
+      <textarea id="outputPrompt" readonly spellcheck="false"></textarea>
+    </div>
+
+  </aside>
+</main>
+
+<script>
+const STYLE_PACKS = {"ue5_cg": {"label": "写实动漫融合 · UE5 次世代 CG", "render_base": "电影级真人次世代CG，写实动漫融合电影级格斗，8K超精细建模，UE5 Path Tracing，Lumen全局光照，Nanite几何精度，PBR物理材质，35mm Kodak 5219胶片颗粒，Rec.2020色彩分级。纯画面输出，无字幕、无UI、无水印、无背景音乐、无音乐。", "render_base_h3": "电影级真人次世代CG，写实动漫融合电影级格斗，8K超精细建模，UE5 Path Tracing，Lumen全局光照，Nanite几何精度，PBR物理材质，35mm Kodak 5219胶片颗粒，Rec.2020色彩分级，纯净电影直出画面。", "camera_language": "低仰拍压迫镜头，极限高速动态模糊，地面交互反馈强烈，关键打击轻微慢放，电影色调，光影硬朗，高速运镜，流畅连贯。", "speed_lexicon": "极致的速度感、瞬间爆发力、雷霆万钧的暴力美学。运用“瞬间、极速、闪现、快到肉眼难辨、骤然爆发、残影”等精准速度描写。", "character_texture": "真人级数字人质感，真实毛发、皮肤纹理、衣物破损与受击拉扯感。", "trail_style": "超巨型流体长河拖尾与高光极光残影", "collisions": {"轻碰撞": "轻碰撞：黑白冲击帧+0.05s抽帧+轴向微甩+轻度媒介飞溅。", "重碰撞": "重碰撞：双色放射冲击帧+0.1s抽帧+镜头猛沉+三层爆裂冲击。", "大招爆发": "大招爆发：全屏冲击帧+0.15s抽帧定格+径向震动+鱼眼畸变+环形气爆。"}, "style_negative_bans": ["禁止2D扁平廉价flash动画质感", "禁止塑料低模贴图与无光影穿帮"], "forbidden_in_body": ["赛璐璐平涂", "三渲二赛璐璐", "2D手绘赛璐璐", "RGB像素撕裂"]}, "photoreal_wuxia": {"label": "真人硬派实拍 · 港风/电影级武侠", "render_base": "电影级真人实拍胶片质感，35mm变形宽银幕镜头，自然硬朗实景光影，高快门动作质感与真实物理重量感，Rec.709电影调色。纯画面输出，无字幕、无UI、无水印、无背景音乐、无音乐。", "render_base_h3": "电影级真人实拍胶片质感，35mm变形宽银幕镜头，自然硬朗实景光影，高快门动作质感与真实物理重量感，Rec.709电影调色，纯净电影直出画面。", "camera_language": "肩扛跟拍与贴身低仰拍，清晰交代发力沉肩、支撑脚落点与兵器接触瞬间，真实惯性滑擦与退步刻度，运镜稳准狠，绝不玄幻飘浮。", "speed_lexicon": "写实冷兵器死斗力度：蓄力沉肩、寸劲爆发、兵器硬碰震颤、受击后仰退步、落地扬尘溅水与真实重心失衡。", "character_texture": "真人演员实拍质感，真实皮肤汗渍血污、粗麻/皮革/铁甲实拍材质与衣料破损褶皱。", "trail_style": "高速挥砍自然动态模糊与真实金属擦撞火星", "collisions": {"轻碰撞": "轻碰撞：实拍格挡脆响+小幅震退半步+局部火星与碎屑飞溅。", "重碰撞": "重碰撞：沉闷重击受创+人物惯性滑退两步+大量真实媒介溅射与尘雾。", "大招爆发": "大招爆发：全力绝杀重斩+镜头贴身急推+兵器激撞迸裂成片火星与气浪席卷。"}, "style_negative_bans": ["禁止仙侠光弧剑气拉丝", "禁止页游发光特效与悬浮定格", "禁止卡通抽帧与黑白冲击帧"], "forbidden_in_body": ["UE5 Path Tracing", "Nanite几何", "超巨型流体长河", "流体长河", "极光残影", "黑白冲击帧", "放射冲击帧", "全屏冲击帧", "抽帧", "梵文"]}, "anime_2d": {"label": "高帧 2D 燃向手绘动画 · 作画爆炸", "render_base": "日本高帧率2D赛璐璐手绘动画大片，原画级剧场版作画张力，手绘黑白冲击帧（Impact Frames）、强烈透视变形、鲜明二分赛璐璐阴影与高饱和光影。纯画面输出，无字幕、无UI、无水印、无背景音乐、无音乐。", "render_base_h3": "日本高帧率2D赛璐璐手绘动画大片，原画级剧场版作画张力，强烈透视变形、鲜明二分赛璐璐阴影与高饱和光影，纯净动画直出画面。", "camera_language": "极端广角鱼眼透视、高速手绘背景拉线、关键招式夸张蓄力挤压与定格释放，一拍一高密度动作作画。", "speed_lexicon": "极致作画爆发力：瞬间形变拉长、残影重叠、爆发线撕裂背景、凌空滞空定格后骤然加速撞击。", "character_texture": "干净利落的2D手绘线稿与平涂赛璐璐块面，鲜明受光切面，衣袂翻飞呈几何锐角剪影。", "trail_style": "高饱和手绘光带弧线、尖锐速度线与能量碎块残影", "collisions": {"轻碰撞": "轻碰撞：手绘黑白反色冲击帧+0.05s单帧顿挫+几何火花飞散。", "重碰撞": "重碰撞：高对比双色冲击帧+背景速度线炸开+烟尘块面喷涌。", "大招爆发": "大招爆发：多帧黑白红手绘冲击帧连闪+全屏放射爆发线+夸张鱼眼冲击。"}, "style_negative_bans": ["禁止写实真人皮肤毛孔与照片级质感", "禁止僵硬3D木偶感与三渲二塑料光泽"], "forbidden_in_body": ["UE5 Path Tracing", "Nanite几何", "真人级数字人", "真实毛发", "皮肤纹理", "35mm Kodak 5219"]}, "cyber_glitch": {"label": "赛博故障艺术 · RGB 体素粒子战", "render_base": "近未来赛博朋克CGI电影质感，暗夜高对比霓虹体积光，潮湿反光材质，具象数字故障艺术（RGB色散像素拉伸、体素方块崩解、扫描线噪点）。纯画面输出，无字幕、无UI、无水印、无背景音乐、无音乐。", "render_base_h3": "近未来赛博朋克CGI电影质感，暗夜高对比霓虹体积光，潮湿反光材质，具象数字故障像素拉伸与体素崩解效果，纯净电影直出画面。", "camera_language": "超广角低仰拍贴地高速追随，受击瞬间伴随轻微电子信号抖动与径向变焦撕裂。", "speed_lexicon": "电子瞬移与过载爆发：信号残影闪烁、横向RGB像素拖尾拉丝、高频电弧爆闪、命中点体素网格碎裂。", "character_texture": "精密金属义体机械结构、碳纤维战术护甲与霓虹高光边缘反光。", "trail_style": "RGB三色分离像素拉伸光轨与数字方格残影", "collisions": {"轻碰撞": "轻碰撞：局部RGB像素错位+高频电火花+金属碎屑溅射。", "重碰撞": "重碰撞：受击区体素方块崩解飞散+屏幕边缘色散震荡+电弧爆闪。", "大招爆发": "大招爆发：全屏RGB像素撕裂冲击帧+过载白光定格+环形电磁波横扫。"}, "style_negative_bans": ["禁止古代木石古风元素与仙侠水墨符文", "禁止无故障细节的普通平淡打斗"], "forbidden_in_body": ["仙侠飞剑", "传统古装", "水墨留白", "梵文"]}, "custom": {"label": "自定义画风（手动完全控制）", "render_base": "电影级高精细画面渲染。纯画面输出，无字幕、无UI、无水印、无背景音乐、无音乐。", "render_base_h3": "电影级高精细画面渲染，纯净电影直出画面。", "camera_language": "低仰拍压迫镜头，高速运镜流畅连贯。", "speed_lexicon": "极致的速度感与爆发力。", "character_texture": "角色质感统一清晰，服饰材质分明。", "trail_style": "主体动作拖尾轨迹清晰且不污染环境", "collisions": {"轻碰撞": "轻碰撞：局部撞击反馈与飞溅。", "重碰撞": "重碰撞：强力冲击震荡与多层环境反应。", "大招爆发": "大招爆发：全力终结冲击与大范围环境剧变。"}, "style_negative_bans": ["禁止画风中途突变与贴图穿模"], "forbidden_in_body": []}};
+const PRESETS = [{"filename": "01_原稿校准_水上古刹_UE5写实CG.json", "data": {"meta": {"title": "原稿校准 · 水上古刹（游侠·孤行 vs 恶徒·狡月）", "version": "1.0", "rhythm_name": "10镜·24s 压制连击＋蓄力大招＋定格独酌"}, "style_pack": "ue5_cg", "scene": {"name": "巨型神树下的水上古刹", "description": "巨型神树下的水上古刹，水面没过脚踝，狂风呼啸，漫天落叶从巨树上被卷下在水面盘旋，每次踩踏与倒地都会激起巨大的水花", "ground_medium": "没过脚踝的古刹浅水路面", "air_particles": "狂风卷落的漫天落叶与飞溅水雾", "lighting": "强光斜射穿林，水面波光粼粼，明暗硬朗对撞。", "sfx_list": ["极速破空音爆", "狂风呼啸", "水花炸裂声", "沉闷暴力的骨肉撞击声"]}, "characters": {"A": {"name": "游侠·孤行", "role_tag": "主攻", "species_build": "猫·拟人，身形矫健凌厉", "appearance": "戴破旧竹编斗笠", "eye_feature": "金瞳", "outfit_props": "灰蓝破旧长袍，灰白破损围巾，双臂缠布条，腰挂木制酒葫芦，脚踩绑带长靴", "weapon_or_style": "无武器，拥有突破极限的极速身法与瞬间爆发的暴力体术", "ultimate_motif": "能引动天地异象，召唤巨大风阵与古老梵文符文环绕自身", "palette": ["极速青色", "刺目白色"], "ref_img": ""}, "B": {"name": "恶徒·狡月", "role_tag": "受击", "species_build": "兔·拟人，魁梧壮硕", "appearance": "灰毛，长兔耳，额头带醒目刀疤", "eye_feature": "凶狠暗褐瞳", "outfit_props": "深蓝破败战袍，四肢缠粗绑带", "weapon_or_style": "无武器，试图反击但被绝对速度全面碾压", "reaction_state": "全程处于受压制、痛苦且勉强招架的状态", "palette": ["暗沉水雾灰", "深蓝暗影"], "ref_img": ""}}, "vfx": {"ratio": {"fluid": 40, "particle": 40, "env": 20}, "hero_trail_rule": "{{A_NAME}}的极速移动与挥拳带出横跨画面的超巨型{{A_COLORS}}流体长河拖尾与高光极光残影", "villain_trail_rule": "{{B_NAME}}受击倒飞时带出厚重水雾、{{B_COLORS}}碎屑与极长受击残影拖尾", "trail_whitelist_ban": "禁止环境物体、落叶或非交锋区域产生无源发光拖尾", "no_bgm_pure_sfx": true}, "shots": [{"id": 1, "start": 0, "end": 2.5, "title": "极速坠落・瞬身飞踢", "fx_level": "重碰撞", "camera": "焦距18mm→14mm；变焦；低角度仰拍{{A_NAME}}从天而降，镜头随落地极速猛沉，极速甩摇（Whip Pan）跟随转身飞踢", "position": "{{A_NAME}}于画面左侧落地转身；{{B_NAME}}位于画面右侧迎击", "actions": ["{{A_NAME}}从古刹高处极速坠落，双脚如陨石般瞬间砸入浅水，水面轰然炸开水墙", "{{A_NAME}}身形不停，毫秒之间骤然转身腾空，右腿如战斧般带着{{A_COLORS}}极光极速猛踹而出", "雷霆万钧的一脚瞬间踹中{{B_NAME}}胸腹，{{B_NAME}}在空中痛苦弓身被踢飞"], "expression": "{{A_NAME}}{{A_EYE}}冷厉，杀机毕露；{{B_NAME}}面目狰狞，被极速巨力踢得面部扭曲", "fx_detail": "{{A_NAME}}脚下水墙炸裂，腿部带出巨大的{{A_COLORS}}流体拖尾；{{B_NAME}}胸前爆出{{A_COLORS}}放射冲击波与三层水幕爆炸", "env_feedback": "{{A_NAME}}落地激起千层水浪，{{B_NAME}}极速倒飞砸入{{GROUND}}，积水炸开数丈高"}, {"id": 2, "start": 2.5, "end": 5, "title": "无力反击・闪现旋风踢", "fx_level": "轻碰撞", "camera": "焦距24mm→14mm；变焦；极速甩摇（Whip Pan），{{A_NAME}}瞬移贴近时镜头猛烈甩动", "position": "{{B_NAME}}在画面左侧水面翻滚起身；{{A_NAME}}瞬间闪现于画面右侧贴身侧位", "actions": ["{{B_NAME}}重重砸水后半跪起身，怒吼着胡乱挥出一记软绵重拳企图反击", "{{A_NAME}}身形微侧瞬间闪现避开，拳风仅吹动斗笠边缘", "{{A_NAME}}腰胯骤然爆发，一记快到肉眼难辨的360度旋风回旋踢抽中{{B_NAME}}胸腹，将其踢得横向破水倒飞"], "expression": "{{A_NAME}}{{A_EYE}}眼神轻蔑，紧咬牙关发力；{{B_NAME}}双眼暴突，痛苦且绝望", "fx_detail": "黑白冲击帧+0.05s抽帧过渡，踢击轨迹形成巨大{{A_COLORS}}半月光弧，受击点爆散大量青色火星与白色碎屑", "env_feedback": "{{B_NAME}}打出的水花被极速气浪吹散，横向倒飞破开水面并激起翻涌水雾"}, {"id": 3, "start": 5, "end": 7.5, "title": "瞬身连踢・极速爆头", "fx_level": "重碰撞", "camera": "焦距35mm→24mm；变焦；镜头锁定{{A_NAME}}的连环腿法，随重击极速推拉震颤", "position": "{{B_NAME}}在画面前景右侧滑行；{{A_NAME}}背对镜头从画面左侧上方极速追击", "actions": ["{{A_NAME}}无缝极速跃起，左腿凌空跳侧踹瞬间蹬在{{B_NAME}}胸口，将其踹得向后仰飞", "{{A_NAME}}落地前背对镜头顺势旋转蓄势，右脚脚跟如重锤般后旋踢瞬间爆头击中{{B_NAME}}侧脸", "{{B_NAME}}头部遭受重击，身体失控旋转重摔入水中"], "expression": "{{A_NAME}}面部肌肉紧绷，{{A_EYE}}充满压迫感；{{B_NAME}}面容因剧痛而麻木", "fx_detail": "侧踹爆发{{A_COLORS}}音爆云；爆头瞬间爆出{{A_COLORS}}放射冲击帧与刺目极光粒子", "env_feedback": "{{B_NAME}}后背贴水滑行犁出深沟，侧脸砸水激起一圈环状水花气浪"}, {"id": 4, "start": 7.5, "end": 10, "title": "勉强格挡・腾空夹击", "fx_level": "轻碰撞", "camera": "焦距18mm→24mm；变焦；极速拉升跟随{{A_NAME}}跃起，再猛沉跟随落地扫腿", "position": "{{A_NAME}}跃至半空居中俯冲，随后落地画面右侧；{{B_NAME}}位于画面左侧水下格挡", "actions": ["{{B_NAME}}在水里强撑抬起双臂格挡，{{A_NAME}}原地爆发跃起，双腿如剪刀般闪电夹击头部与腰部直接破防", "{{B_NAME}}被双腿夹击巨力掀飞", "{{A_NAME}}落地顺势下潜撑地，一记贴地低扫腿瞬间扫倒{{B_NAME}}并使其在水面翻滚滑行"], "expression": "{{A_NAME}}{{A_EYE}}眼神锐利专注；{{B_NAME}}毫无招架之力，满脸痛苦", "fx_detail": "黑白冲击帧+0.05s轴向微甩；双腿夹击爆出{{A_COLORS}}能量震荡，低扫腿带出贴地流体光刃", "env_feedback": "夹击风压排开水面，{{B_NAME}}翻倒滑行带动积水滚滚向两侧翻涌"}, {"id": 5, "start": 10, "end": 12.5, "title": "极速摇闪・瞬间连打", "fx_level": "重碰撞", "camera": "焦距50mm；定焦；手持感微晃，近距离捕捉快到模糊的高频连击", "position": "{{A_NAME}}与{{B_NAME}}近身居中对峙，{{A_NAME}}处于画面左前侧全面压制{{B_NAME}}", "actions": ["{{B_NAME}}拼尽全力探出一记摆拳，{{A_NAME}}极速下潜摇闪轻松规避", "{{A_NAME}}左摆拳瞬间砸中{{B_NAME}}侧脸，右拳爆发上勾拳毫秒不差命中下巴", "{{A_NAME}}左右开弓化作青色狂风连续倾泻刺拳与勾拳，打得{{B_NAME}}不断后仰晃动彻底失去抵抗能力"], "expression": "{{A_NAME}}{{A_EYE}}眼神狂热，青筋暴起；{{B_NAME}}脑袋后仰，眼神涣散", "fx_detail": "{{A_NAME}}双拳环绕{{A_COLORS}}风暴与极光，气流扭曲，每拳命中在{{B_NAME}}头部爆出三层冲击波与0.1s抽帧", "env_feedback": "高频拳击引发空气震荡，近身1至3米内水花与落叶密集炸裂"}, {"id": 6, "start": 12.5, "end": 15, "title": "力量涌动・青白梵文法阵", "fx_level": "大招蓄力", "camera": "焦距85mm→50mm；变焦；低仰拍推向{{A_NAME}}侧脸与右拳，缓慢环绕配合轻微慢放", "position": "{{A_NAME}}立于画面正中面朝镜头；{{B_NAME}}在画面远景水面上摇摇欲坠", "actions": ["{{A_NAME}}收拳后撤半步，全身肌肉瞬间紧绷、青筋暴起", "脚下水面骤然下陷，庞大{{A_COLORS}}双色风阵轰然展开，密集{{ULT_MOTIF}}从风阵升腾环绕周身旋转", "周围气流被能量撕裂，{{A_COLORS}}脉冲一圈圈向外狂暴震荡并向右拳疯狂汇聚"], "expression": "{{A_NAME}}{{A_EYE}}眼神如刀，透出必胜压迫感与神性", "fx_detail": "大招蓄力前置与蓄力；巨大双色风阵在水面刻下深刻痕，{{ULT_MOTIF}}如流星汇于右拳，空间强烈扭曲", "env_feedback": "脚下{{GROUND}}形成巨大漩涡，水珠失重悬浮，{{AIR}}被脉冲推开形成绝对领域"}, {"id": 7, "start": 15, "end": 17.5, "title": "毁灭轰拳・极速轰飞", "fx_level": "大招爆发", "camera": "焦距14mm→8mm；变焦；镜头猛沉→0.2s慢动作→猛甩回弹→鱼眼畸变", "position": "{{A_NAME}}在画面左侧轰出右拳；{{B_NAME}}在画面右侧正前方承接毁灭重击", "actions": ["{{A_NAME}}一步踏碎风阵阵眼，右拳携带着环绕的亿万{{ULT_MOTIF}}如闪电般轰出", "毁天灭地的重拳瞬间砸在{{B_NAME}}胸口", "恐怖冲击波爆发，{{B_NAME}}被轰得在空中化作黑点极速倒飞"], "expression": "{{A_NAME}}咬牙倾泻全部力量，{{A_EYE}}炽亮耀眼；{{B_NAME}}双目失神", "fx_detail": "大招爆发；全屏青白冲击帧+0.15s抽帧定格+径向震动；拳锋爆出伞状{{A_COLORS}}极光冲击波与符文炸裂；{{B_NAME}}衣袍被气浪撕裂并带出极长{{B_COLORS}}残影拖尾", "env_feedback": "{{A_NAME}}脚下水面塌陷成巨坑，海啸般水浪掀起，漫天{{AIR}}被气浪瞬间清空"}, {"id": 8, "start": 17.5, "end": 20, "title": "砸地不起・风平浪静", "fx_level": "无碰撞", "camera": "焦距24mm；定焦；机位固定于{{A_NAME}}身后，注视{{B_NAME}}消失在远景", "position": "{{A_NAME}}背对镜头占据画面前景左侧；{{B_NAME}}在远景右侧极速缩小砸地", "actions": ["{{B_NAME}}化作黑点倒飞很远，重重砸在远处古刹石阶上彻底倒地不起", "{{A_NAME}}维持轰拳姿态后缓缓直起腰身", "{{A_NAME}}周身风阵与{{ULT_MOTIF}}渐渐消散，狂风趋于平息"], "expression": "{{A_NAME}}微微喘息，侧脸微显{{A_EYE}}冷漠注视远处", "fx_detail": "无新碰撞；远景石阶爆出水花灰尘，{{A_NAME}}周身光粒与符文化作光尘缓缓消散", "env_feedback": "水面渐渐恢复平静，漫天水雾与{{AIR}}缓缓飘落"}, {"id": 9, "start": 20, "end": 22, "title": "孤行独酌・瞬取酒壶", "fx_level": "无碰撞", "camera": "焦距50mm→85mm；变焦；从{{A_NAME}}半身缓慢推近，聚焦手部与腰间动作", "position": "{{A_NAME}}面向镜头立于水面正中", "actions": ["{{A_NAME}}甩了甩发麻的右拳，抬手整理破旧斗笠", "左手自然从腰间解下木制酒葫芦", "手指拔开壶塞，酒液微晃"], "expression": "{{A_NAME}}{{A_EYE}}在斗笠阴影下闪烁，冷傲而从容", "fx_detail": "无新碰撞；几片落叶斜掠镜头前景", "env_feedback": "平静水面倒映{{A_NAME}}站姿，微风轻拂破损围巾"}, {"id": 10, "start": 22, "end": 24, "title": "帅气饮酒・特写定格", "fx_level": "无碰撞", "camera": "焦距135mm；定焦；面部特写极缓慢推近，最终干净定格", "position": "{{A_NAME}}面部及酒壶特写，微侧脸面朝画面右前", "actions": ["{{A_NAME}}微仰起头将酒葫芦送到唇边", "喉结微动饮下一口烈酒，酒液顺下巴滑落", "{{A_NAME}}放下酒壶，目光冷冽直视镜头定格"], "expression": "{{A_NAME}}{{A_EYE}}在明暗光影下极具杀伤力，神态透出极致狂放与洒脱", "fx_detail": "无新碰撞；滴落水面的酒滴荡起微小涟漪", "env_feedback": "微风拂过脸颊吹动长发与斗笠边缘，一两片落叶从脸侧缓缓飞过并定格收束"}], "negative": {"extra_bans": ["禁止现代城市与无关现代建筑出现", "禁止广角面部过度畸变", "禁止长焦压扁纵深动作"]}}}, {"filename": "02_真人实拍_雨夜竹林_硬派武侠.json", "data": {"meta": {"title": "真人硬派武侠 · 雨夜竹林（断刃客·沈川 vs 玄甲尉·铁山）", "version": "1.0", "rhythm_name": "6镜·15s 实拍冷兵器生死短回合"}, "style_pack": "photoreal_wuxia", "scene": {"name": "雨夜深山竹林青石驿道", "description": "暴雨如注的深山竹林青石驿道，积水泥泞混合竹叶铺满石板，冷雨被风斜劈，竹梢剧烈摇晃，每次落脚踏水都溅起沉重泥水", "ground_medium": "积水泥泞青石路面", "air_particles": "斜飞暴雨与被刀气削断的碎竹叶", "lighting": "孤灯油火暖光与冷月微光对撞，湿滑甲片与刀身反光锐利。", "sfx_list": ["暴雨倾盆声", "金属刀剑硬碰脆响与震颤余音", "厚重靴底踏碎泥水声", "沉闷拳肉撞击与重甲磕碰声"]}, "characters": {"A": {"name": "断刃客·沈川", "role_tag": "主攻", "species_build": "中年汉子，精悍瘦削却爆发力极强", "appearance": "湿发贴额，胡茬凌厉", "eye_feature": "黑瞳", "outfit_props": "湿透的墨灰粗麻短打，绑腿草鞋，左手持一把缺口厚背短刀", "weapon_or_style": "短刀贴身搏杀，讲究沉肩蓄劲、寸步抢攻与刀背磕震", "ultimate_motif": "借雨夜滑步倾尽全身腰马合一之力的一记绝命贴身反斩", "palette": ["炽白金属火星", "冷银刀光"], "ref_img": ""}, "B": {"name": "玄甲尉·铁山", "role_tag": "受击", "species_build": "高大魁梧悍将，肩宽体沉", "appearance": "左颊纵疤，满脸雨水汗渍", "eye_feature": "褐瞳", "outfit_props": "半残乌铁玄甲，暗红内衬，右手紧握重型宽刃环首大刀", "weapon_or_style": "双手重刀猛劈，力大但变招慢半拍", "reaction_state": "被贴身抢攻打乱架势，步法屡屡后撤失衡", "palette": ["暗铁尘烟", "暗褐泥水"], "ref_img": ""}}, "vfx": {"ratio": {"fluid": 20, "particle": 50, "env": 30}, "hero_trail_rule": "{{A_NAME}}高速出刀仅保留真实快门动态模糊与{{A_COLORS}}磕碰爆点", "villain_trail_rule": "{{B_NAME}}重甲受震与滑步时溅起真实{{B_COLORS}}泥点雨雾", "trail_whitelist_ban": "禁止生成仙侠光弧剑气拉丝，禁止无关背景出现发光轨迹", "no_bgm_pure_sfx": true}, "shots": [{"id": 1, "start": 0, "end": 2.5, "title": "斜雨劈竹・硬碰错身", "fx_level": "轻碰撞", "camera": "焦距35mm；肩扛低仰拍贴近双刃交锋中心，兵器相交瞬间轻微抖动", "position": "{{A_NAME}}在画面左侧沉肩突进；{{B_NAME}}在画面右侧稳步迎劈", "actions": ["{{B_NAME}}双手举大刀自右上向左下力劈，刀锋带断两根翠竹", "{{A_NAME}}右脚踏碎{{GROUND}}稳住支撑点，左手短刀斜架格挡住刀腹", "双刃实打实磕在一起震出半步滑擦，{{B_NAME}}虎口吃痛大刀微偏"], "expression": "{{A_NAME}}{{A_EYE}}沉静专注，下颌紧绷；{{B_NAME}}{{B_EYE}}怒目圆睁咬牙压刀", "fx_detail": "兵器硬碰接触点迸出真实{{A_COLORS}}，雨水瞬间被刀身震成雾滴", "env_feedback": "两人脚下{{GROUND}}向四周溅开浑浊泥水，竹梢雨水成串抖落"}, {"id": 2, "start": 2.5, "end": 5, "title": "寸劲撞肘・重甲滑退", "fx_level": "重碰撞", "camera": "焦距50mm；贴身侧面跟拍，随撞击重心后移同步快速横拉", "position": "{{A_NAME}}欺身挤入{{B_NAME}}右侧内门；{{B_NAME}}居中被迫后撤", "actions": ["{{A_NAME}}顺刀势贴身抢入，右肩沉肘如铁锤般狠狠撞入{{B_NAME}}胸前玄甲护心镜", "{{B_NAME}}重心猛然失衡，双靴在湿石板上向后连退三步才勉强踩住", "{{B_NAME}}单膝微曲拄刀稳住下盘，甲片雨水四溅"], "expression": "{{A_NAME}}闷哼吐气发力；{{B_NAME}}受震闷喘，胸口吃痛皱眉", "fx_detail": "护心镜受撞凹响，雨滴与{{B_NAME}}甲叶泥浆震飞", "env_feedback": "{{B_NAME}}退步犁出两道清晰泥痕，断竹叶贴着湿甲滑落"}, {"id": 3, "start": 5, "end": 7.5, "title": "横斩迫退・竹碎石飞", "fx_level": "轻碰撞", "camera": "焦距28mm；低位广角跟拍脚下步法与上身大开大合躲避", "position": "{{B_NAME}}在画面左侧怒吼反扑；{{A_NAME}}在画面右侧仰身贴地后撤", "actions": ["{{B_NAME}}怒吼一声单手抡起环首大刀横扫{{A_NAME}}腰际", "{{A_NAME}}猛然铁板桥仰身后退，刀锋贴着鼻尖掠过将身旁竹竿齐根削断", "{{A_NAME}}顺势踩上倒伏竹竿借力弹起，落回实处蓄劲"], "expression": "{{B_NAME}}青筋暴起凶狠劈斩；{{A_NAME}}{{A_EYE}}冷静盯紧刀路", "fx_detail": "重刀高速掠过带出真实雨帘空洞与零星竹木碎屑", "env_feedback": "三根粗竹轰然斜倒砸入泥水，溅起大片雨幕水花"}, {"id": 4, "start": 7.5, "end": 10, "title": "贴地滑步・破甲夺势", "fx_level": "重碰撞", "camera": "焦距40mm；背对镜头视角跟随{{A_NAME}}冲锋，紧贴肩背切换至侧面特写", "position": "{{A_NAME}}背对镜头从画面近景左侧抢攻；{{B_NAME}}位于画面中景右侧正面迎敌", "actions": ["{{A_NAME}}蹬地踏起泥水贴身疾冲，短刀反握自下而上撩向{{B_NAME}}持刀右腕", "{{B_NAME}}勉强回刀下压格挡，但慢了半拍被刀背狠撞腕甲", "{{B_NAME}}大刀脱偏斜插青石缝隙，整个人门户大开向右倾斜"], "expression": "{{A_NAME}}眼神凌厉果断；{{B_NAME}}震惊失措，虎口崩裂微颤", "fx_detail": "铁甲与钢刃剧烈擦撞迸出大蓬{{A_COLORS}}，湿滑雨水瞬间蒸腾", "env_feedback": "环首大刀砍裂青石板冒出石粉，石缝积水炸散"}, {"id": 5, "start": 10, "end": 12.5, "title": "腰马合一・绝命背斩", "fx_level": "大招爆发", "camera": "焦距50mm→35mm；急推贴近刀刃接触瞬间，保持高快门实拍质感不加慢放拖影", "position": "{{A_NAME}}跨步位于画面左侧全力旋腰出刀；{{B_NAME}}在画面右侧踉跄失衡", "actions": ["{{A_NAME}}右脚死死钉入泥地完成转身借力，腰背弓起蓄足全身劲力", "短刀化作一记沉重凌厉的斜砍劈中{{B_NAME}}肩甲与臂膀交界", "{{B_NAME}}被巨大实拍冲击力劈得斜飞跌入竹丛积水中，重重倒地滑擦两米"], "expression": "{{A_NAME}}咬牙暴喝倾尽全力；{{B_NAME}}痛苦闭眼，无力再起", "fx_detail": "重击破甲迸射成片真实{{A_COLORS}}与碎裂甲带，雨点在刀风中呈扇面激射", "env_feedback": "{{B_NAME}}重躯砸倒一片湿竹与泥浆，积水猛地向镜头前溅洒"}, {"id": 6, "start": 12.5, "end": 15, "title": "抖刀甩雨・竹林寂然", "fx_level": "无碰撞", "camera": "焦距85mm；中近景缓推至{{A_NAME}}持刀侧影与滴雨刀尖定格", "position": "{{A_NAME}}独自立于画面正中微微侧身面向右前；{{B_NAME}}伏卧远景虚化背景中", "actions": ["{{A_NAME}}缓缓吐出一口白气，手腕微抖甩干短刀刀刃上的雨水", "将缺口短刀缓慢归入腰间刀鞘", "{{A_NAME}}立定原处，雨水顺斗笠与眉骨不断滑落"], "expression": "{{A_NAME}}{{A_EYE}}微敛，沧桑疲惫却稳如磐石", "fx_detail": "无新碰撞；刀尖甩出的一串晶莹水珠在暖灯火光下清晰可见", "env_feedback": "狂风渐弱，唯有冷雨拍打竹叶与青石板的沙沙声，画面沉稳定格"}], "negative": {"extra_bans": ["禁止出现现代服饰、柏油路或塑料材质道具", "禁止出现玄幻光环、浮空魔法阵或科幻激光"]}}}, {"filename": "03_高帧2D燃向_雪原冰湖_火枪战冰狼.json", "data": {"meta": {"title": "高帧 2D 燃向作画 · 雪原冰湖（赤霄枪客 vs 霜脊狼王）", "version": "1.0", "rhythm_name": "6镜·15s 作画爆炸高速交锋"}, "style_pack": "anime_2d", "scene": {"name": "裂纹纵横的万里冰原封冻湖面", "description": "狂雪呼啸的裂纹封冻冰湖，半透明幽蓝冰层下暗流涌动，四周冰棱林立，每次重击都会踏裂大片冰面并掀起暴风雪与碎冰", "ground_medium": "龟裂的厚实幽蓝冰湖湖面", "air_particles": "席卷的暴风雪片、飞散碎冰晶与烈焰余烬", "lighting": "剧场版高对比逆光，火光暖红与冰原冷青剧烈撞色，硬边赛璐璐高光。", "sfx_list": ["长枪破风啸叫声", "厚冰脆裂炸响声", "火焰轰燃呼啸声", "巨兽嘶吼与爪刃交击声"]}, "characters": {"A": {"name": "赤霄枪客", "role_tag": "主攻", "species_build": "少年游侠，身段修长利落", "appearance": "束起的高马尾赤发随风狂舞，披风猎猎作响", "eye_feature": "金瞳", "outfit_props": "红黑镶金边紧身武道服，左手缠护臂，双手紧握一杆燃烧流焰的玄铁长枪", "weapon_or_style": "枪法大开大合且极度高速，枪尖可引爆赤金烈焰弧光", "ultimate_motif": "枪身化出盘旋腾空的赤金火龙图腾与贯穿云霄的烈焰枪芒", "palette": ["炽赤红", "耀金焰色"], "ref_img": ""}, "B": {"name": "霜脊狼王", "role_tag": "受击", "species_build": "巨型人形化银白魔狼王，体魄比常人高大两倍", "appearance": "背脊生满尖锐透明冰棘，长吻獠牙", "eye_feature": "冰蓝竖瞳", "outfit_props": "肩披残破冻土兽皮，双臂覆盖天然寒冰骨甲", "weapon_or_style": "挥舞凝结寒气的重型冰爪扑杀，力量狂暴但动作受制于高速枪影", "reaction_state": "从狂暴扑咬逐渐被火枪高速连刺压制至崩防", "palette": ["冰晶幽蓝", "霜白雾气"], "ref_img": ""}}, "vfx": {"ratio": {"fluid": 45, "particle": 35, "env": 20}, "hero_trail_rule": "{{A_NAME}}舞枪带出锐利流畅的{{A_COLORS}}手绘光带弧线与几何残影", "villain_trail_rule": "{{B_NAME}}扑击与受击时飞溅{{B_COLORS}}手绘冰棱块面与寒气雾带", "trail_whitelist_ban": "禁止风雪背景或远景冰山产生抢镜发光拖尾", "no_bgm_pure_sfx": true}, "shots": [{"id": 1, "start": 0, "end": 2.5, "title": "踩冰突进・枪爪首撞", "fx_level": "轻碰撞", "camera": "焦距超广角鱼眼仰拍；贴冰面高速滑轨推向对撞交点，背景拉出纯手绘速度线", "position": "{{A_NAME}}在画面左侧低姿持枪疾驰；{{B_NAME}}在画面右侧腾跃扑下", "actions": ["{{A_NAME}}右脚蹬裂{{GROUND}}，整个人压低重心化作一道赤色流光贴冰突刺", "{{B_NAME}}双爪凝聚寒霜自上而下凶猛拍击枪尖", "枪尖与冰爪正面对撞瞬间停顿一帧，随即双方借反冲力各自拉出几米滑痕"], "expression": "{{A_NAME}}{{A_EYE}}凌厉昂扬，嘴角微扬；{{B_NAME}}{{B_EYE}}凶光毕露张嘴咆哮", "fx_detail": "手绘黑白反色冲击帧闪现0.05s，撞击点爆开{{A_COLORS}}与{{B_COLORS}}对称十字火星", "env_feedback": "撞击点下方{{GROUND}}辐射出蜘蛛网状裂纹，{{AIR}}被气浪一圈震开"}, {"id": 2, "start": 2.5, "end": 5, "title": "残影旋枪・破冰连挑", "fx_level": "重碰撞", "camera": "镜头绕{{A_NAME}}与{{B_NAME}}旋转180度高速跟拍，夸张透视压缩纵深", "position": "{{A_NAME}}绕转至画面中左贴近；{{B_NAME}}在画面右侧被迫仰身格挡", "actions": ["{{A_NAME}}旋腕抖出七道重叠枪花残影，枪身缠绕流焰连挑{{B_NAME}}左臂冰甲", "{{B_NAME}}护甲连续炸裂，整条左臂被灼热劲风震开暴露胸腹空档", "{{A_NAME}}顺势以枪杆横拍{{B_NAME}}肋部，将其抽飞至冰面翻滚"], "expression": "{{A_NAME}}眉峰高挑全力压进；{{B_NAME}}惊怒痛吼，冰甲碎裂飞散", "fx_detail": "高对比红蓝双色冲击帧；手绘几何火焰弧线呈扇面炸开，冰甲化作菱形碎晶四散", "env_feedback": "{{B_NAME}}砸滑冰面铲起大片冰屑雪浪，火光将幽蓝冰面映照得通红"}, {"id": 3, "start": 5, "end": 7.5, "title": "凌空回马・烈焰坠击", "fx_level": "重碰撞", "camera": "镜头由冰面剧烈拔高至高空俯拍，再伴随下坠急速俯冲", "position": "{{A_NAME}}跃至画面高处背对镜头俯冲；{{B_NAME}}位于下方冰湖中心试图爬起", "actions": ["{{A_NAME}}借枪尾点冰腾空十米，在雪幕最高点翻转长枪向下锁定目标", "{{A_NAME}}携万钧重力垂直俯冲扎向{{B_NAME}}面前冰面", "枪势砸中目标旁冰面轰然引爆，气浪将刚爬起的{{B_NAME}}再次掀仰腾空"], "expression": "{{A_NAME}}俯冲时长发倒飞，{{A_EYE}}炯炯有神；{{B_NAME}}{{B_EYE}}收缩满脸惊骇", "fx_detail": "垂直爆出巨大{{A_COLORS}}手绘火焰柱与块面烟尘，对比度拉满", "env_feedback": "冰湖砸出一口十米冰窟，大片冰块冲天飞起"}, {"id": 4, "start": 7.5, "end": 10, "title": "凝焰蓄势・赤龙盘枪", "fx_level": "大招蓄力", "camera": "极窄特写推近枪尖与{{A_NAME}}面庞，极度压缩蓄力微颤与滞空停顿", "position": "{{A_NAME}}立足冰窟边缘画面正中；{{B_NAME}}在远景冰雾中稳住身形扑来", "actions": ["{{A_NAME}}双手握紧枪尾后拉至腰侧，全身关节发出蓄势紧绷感", "周身烈焰狂暴向玄铁枪尖坍缩汇聚，化出{{ULT_MOTIF}}", "脚下残冰融化蒸腾出滚滚白气与红色电火花"], "expression": "{{A_NAME}}{{A_EYE}}炽金如炬，屏息凝神；嘴角坚毅紧抿", "fx_detail": "大招蓄力；背景彻底抽离为手绘燃红速度线，{{ULT_MOTIF}}缠绕长枪发出刺目耀芒", "env_feedback": "暴风雪靠近枪身三米内瞬间汽化，四周冰棱发出嗡鸣震颤"}, {"id": 5, "start": 10, "end": 12.5, "title": "赤龙贯日・一击贯破", "fx_level": "大招爆发", "camera": "超广角鱼眼镜头正面迎撞，多帧黑白红手绘冲击帧连闪后横甩回弹", "position": "{{A_NAME}}在画面左侧平端长枪突刺；{{B_NAME}}在画面右侧正前方被流焰吞没", "actions": ["{{A_NAME}}蹬碎冰面全力刺出贯穿天地的烈焰直刺", "{{ULT_MOTIF}}脱离枪尖化作巨型赤金光束正面击穿{{B_NAME}}冰霜护盾", "{{B_NAME}}在火光冲击中失去平衡，被远远轰飞撞碎远方冰壁"], "expression": "{{A_NAME}}纵声长啸全力爆发；{{B_NAME}}双目失神被光芒吞没", "fx_detail": "大招爆发；多帧黑白红手绘冲击帧连闪+全屏放射爆发线；{{A_COLORS}}光柱横贯画面彻底压碎{{B_COLORS}}冰雾", "env_feedback": "冰湖表面被火浪犁出一条蒸汽长河，漫天飞雪被炽热冲击波一扫而空"}, {"id": 6, "start": 12.5, "end": 15, "title": "收枪踏雪・余烬飘落", "fx_level": "无碰撞", "camera": "135mm长焦微推{{A_NAME}}半身定格，风雪余烬在前景慢速飘过", "position": "{{A_NAME}}斜侧身面向画面右前，单手扛枪立于冰面", "actions": ["{{A_NAME}}单手挽了个利落枪花，将冒着青烟的长枪斜扛肩头", "长枪残留火星随风熄灭，{{A_NAME}}微微偏头看向镜头方向", "风雪重新飘落，画面干净定格"], "expression": "{{A_NAME}}{{A_EYE}}恢复平静锐利，带着胜者的少年意气", "fx_detail": "无新碰撞；枪尖飘散几缕细微{{A_COLORS}}余烬火星", "env_feedback": "披风与赤色高马尾随冷风微微扬起，白雪与余烬交织定格"}], "negative": {"extra_bans": ["禁止出现3D塑料反光与写实照片质感", "禁止人物比例失调导致五官崩坏"]}}}, {"filename": "04_赛博故障_霓虹雨巷_数据斩机傀.json", "data": {"meta": {"title": "赛博故障战 · 霓虹雨巷（义体刃客·零号 vs 重装机傀·铁幕）", "version": "1.0", "rhythm_name": "6镜·15s 电子像素撕裂快节奏"}, "style_pack": "cyber_glitch", "scene": {"name": "暗夜高架桥下的霓虹积水玻璃雨巷", "description": "高耸全息广告牌映照下的暗夜积水雨巷，四周竖立破碎钢化玻璃幕墙与裸露电缆，雨水反光绚烂，每次撞击都震碎玻璃与触发霓虹灯管闪爆", "ground_medium": "倒映霓虹灯影的积水沥青路面", "air_particles": "飞溅的钢化玻璃碎渣、细密霓虹雨丝与电火花", "lighting": "暗夜高对比青粉霓虹体积光，强逆光勾勒冷峻金属边缘。", "sfx_list": ["高频单分子刃嗡鸣声", "电子信号过载电流爆音", "钢化玻璃大片爆裂声", "重金属机甲撞击轰鸣声"]}, "characters": {"A": {"name": "义体刃客·零号", "role_tag": "主攻", "species_build": "全身高机动纳米义体战士，体型修长敏捷", "appearance": "流线型哑光黑战术面甲，面部仅露发亮电子目镜", "eye_feature": "青色电子竖瞳", "outfit_props": "碳纤维机能短风衣，背载脉冲电容，右手持高频热能高频单分子短刃", "weapon_or_style": "高频量子瞬移短闪配合高频刃斩击，移动时自带信号残影", "ultimate_motif": "超频展开环形全息数据圆环与RGB三色空间过载斩波", "palette": ["赛博荧光青", "过载纯白"], "ref_img": ""}, "B": {"name": "重装机傀·铁幕", "role_tag": "受击", "species_build": "三米高重型工业战斗机傀，肩甲厚重", "appearance": "暗哑钛钢装甲布满划痕，胸口裸露赤红能量核心", "eye_feature": "红瞳扫描灯", "outfit_props": "重型液压双臂与防爆护盾残片", "weapon_or_style": "重拳砸地与脉冲重击，但反应跟不上高频量子闪现", "reaction_state": "装甲接连被斩碎，机体内构不断爆出马赛克体素损毁", "palette": ["故障洋红", "暗紫电弧"], "ref_img": ""}}, "vfx": {"ratio": {"fluid": 30, "particle": 50, "env": 20}, "hero_trail_rule": "{{A_NAME}}瞬闪出刃时带出横向RGB三色分离像素拉伸光轨与{{A_COLORS}}高频刃弧", "villain_trail_rule": "{{B_NAME}}受击处发生局域马赛克体素方块崩解并飞散{{B_COLORS}}电弧碎块", "trail_whitelist_ban": "禁止街边无关广告牌或远处路灯产生错误拖尾", "no_bgm_pure_sfx": true}, "shots": [{"id": 1, "start": 0, "end": 2.5, "title": "像素瞬闪・破盾首斩", "fx_level": "轻碰撞", "camera": "超广角16mm贴地高速横移，镜头微带电子信号震颤切换至近距斩击点", "position": "{{A_NAME}}于画面左侧瞬闪切入；{{B_NAME}}于画面右侧举盾格挡", "actions": ["{{B_NAME}}重拳砸空掀翻积水，{{A_NAME}}在原地化作三道RGB像素残影瞬间消失并绕侧贴近", "{{A_NAME}}右手高频短刃精准斜斩在{{B_NAME}}右臂防爆盾边缘", "防爆盾切口骤然高温熔红崩开一块，{{B_NAME}}整条手臂被震偏"], "expression": "{{A_NAME}}{{A_EYE}}冷冽锁定弱点；{{B_NAME}}{{B_EYE}}急促闪烁警报红光", "fx_detail": "刃尖带出清晰{{A_COLORS}}像素拉伸光轨；受击盾牌边缘出现局部RGB像素错位与高频电火花", "env_feedback": "两人足底{{GROUND}}倒影被高频震碎，水雾飞溅"}, {"id": 2, "start": 2.5, "end": 5, "title": "玻璃幕墙・连续体素斩", "fx_level": "重碰撞", "camera": "焦距24mm→18mm；跟随{{A_NAME}}绕背连斩做半环绕急推", "position": "{{A_NAME}}连续闪烁在{{B_NAME}}周身两侧；{{B_NAME}}居中被逼撞向玻璃墙", "actions": ["{{A_NAME}}贴地滑铲绕到{{B_NAME}}右侧腰间连出两记高速反手斩", "{{B_NAME}}厚重腰甲被划开深邃焦痕，机体发出一阵电子杂音向后仰倒", "{{B_NAME}}重躯撞碎巷旁整面钢化玻璃幕墙"], "expression": "{{A_NAME}}面甲线条冷硬，{{A_EYE}}亮度提升；{{B_NAME}}{{B_EYE}}明暗剧烈闪烁故障", "fx_detail": "腰甲受击区爆出{{B_COLORS}}马赛克体素方块崩解飞散，屏幕边缘伴随轻微色散震荡", "env_feedback": "无数{{AIR}}漫天泼洒落地，巷尾霓虹招牌闪灭爆出火星"}, {"id": 3, "start": 5, "end": 7.5, "title": "过载回踹・核心裸露", "fx_level": "重碰撞", "camera": "50mm手持高速跟拍，踢中胸甲瞬间镜头急震", "position": "{{A_NAME}}背对镜头从前景踏墙跃起；{{B_NAME}}在画面中景扶墙勉强起身", "actions": ["{{A_NAME}}踩上巷壁借力凌空回旋，一记电磁蓄能重踢狠狠踹在{{B_NAME}}胸甲正中", "{{B_NAME}}胸前保护盖板当场崩裂飞出，赤红能源核心完全裸露", "{{B_NAME}}撞断一根路灯杆向后滑出五米才稳住"], "expression": "{{A_NAME}}敏捷冷酷；{{B_NAME}}核心警报红光狂闪", "fx_detail": "踹击点爆开环形电磁波与密集体素方块，{{A_COLORS}}电弧跳动", "env_feedback": "路灯杆拦腰折断迸出漫天电火花，{{GROUND}}积水被强电磁震得浮空微颤"}, {"id": 4, "start": 7.5, "end": 10, "title": "超频蓄能・数据圆环", "fx_level": "大招蓄力", "camera": "35mm低仰拍环绕推近{{A_NAME}}持刃右手与电子目镜", "position": "{{A_NAME}}独立画面正中前方；{{B_NAME}}在远景捂胸跪伏", "actions": ["{{A_NAME}}双腿微屈重心下沉，右手高频单分子刃反握蓄力", "背后脉冲电容猛然弹出散热片，周身展开{{ULT_MOTIF}}", "周围雨滴受高频电磁场牵引纷纷拉出RGB像素残影向刃身汇聚"], "expression": "{{A_NAME}}{{A_EYE}}极度专注，瞳孔数据流高速滚动", "fx_detail": "大招蓄力；{{A_COLORS}}光线沿刃身极速流转，空间浮现细微扫描线与网格光斑", "env_feedback": "脚下积水以{{A_NAME}}为圆心向外震荡出规律高频涟漪"}, {"id": 5, "start": 10, "end": 12.5, "title": "RGB像素斩・机体崩解", "fx_level": "大招爆发", "camera": "14mm极广角迎面快切，命中瞬间触发全屏RGB像素撕裂冲击帧后猛甩回弹", "position": "{{A_NAME}}从画面左侧化光穿刺；{{B_NAME}}在画面右侧瞬间被斩穿定格", "actions": ["{{A_NAME}}化作一束青白RGB高能流光在{{B_NAME}}身侧一闪而过", "超高频{{ULT_MOTIF}}斩波在{{B_NAME}}胸口核心处延时0.15s轰然引爆", "{{B_NAME}}上半身装甲过载瘫痪，爆裂倒地陷入彻底离线"], "expression": "{{A_NAME}}瞬闪收刀冷静背身；{{B_NAME}}{{B_EYE}}骤然熄灭成漆黑", "fx_detail": "大招爆发；全屏RGB像素撕裂冲击帧+过载白光定格+环形电磁波横扫；{{B_NAME}}胸口飞散海量{{B_COLORS}}体素碎片", "env_feedback": "整条雨巷霓虹灯牌同时过载闪耀一次，积水掀起电磁水幕冲刷巷壁"}, {"id": 6, "start": 12.5, "end": 15, "title": "归鞘立雨・目镜微敛", "fx_level": "无碰撞", "camera": "85mm定焦慢推至{{A_NAME}}肩背与半侧脸特写定格", "position": "{{A_NAME}}背对镜头占画面右前景，微微偏头露出面甲侧影", "actions": ["{{A_NAME}}手腕微振，高频短刃嗡鸣熄灭并顺滑归鞘", "背后电容散热片合拢收回，轻微蒸腾白汽", "{{A_NAME}}微偏头确认目标离线，霓虹雨丝滑落面甲"], "expression": "{{A_NAME}}{{A_EYE}}亮度恢复平稳冷幽，冷静深邃", "fx_detail": "无新碰撞；风衣边缘残留一缕细微{{A_COLORS}}像素微尘消散", "env_feedback": "细密霓虹雨重新安稳落下，倒映霓虹的积水恢复平静"}], "negative": {"extra_bans": ["禁止出现古代木石建筑、马匹或仙侠纸伞斗笠", "禁止画面过暗导致机械结构糊成一团"]}}}];
+const BASE_UNIVERSAL_NEGATIVE = ["无背景音乐", "无音乐", "无字幕", "无水印", "无UI", "无文字", "无站桩", "无原地蓄力（主大招蓄力镜除外）", "无动作迟缓", "无节奏拖沓", "无动作卡顿僵硬", "无穿模", "无道具悬浮", "无多指畸形手", "无过量喷血", "无断肢", "无内脏外露", "无跳帧", "无画面撕裂", "禁止镜头生硬硬切", "禁止黑屏转场", "禁止特效脱离触发源", "禁止角色造型跳变", "禁止场景锚点消失", "禁止连续多镜连用全屏闪白", "禁止焦距乱跳", "禁止人物面部模糊崩坏", "禁止拖尾特效抢占环境主体", "禁止反派动作喧宾夺主"];
+const EYE_COLOR_TOKENS = ["金瞳", "金色竖瞳", "金色瞳孔", "青瞳", "青色竖瞳", "青色瞳孔", "蓝瞳", "冰蓝竖瞳", "蓝色瞳孔", "红瞳", "赤瞳", "血瞳", "猩红瞳", "紫瞳", "紫色瞳孔", "绿瞳", "翠绿瞳", "银瞳", "白瞳", "琥珀瞳", "异色瞳"];
+const EYE_COLOR_FAMILIES = {"金": ["金瞳", "金色竖瞳", "金色瞳孔"], "青": ["青瞳", "青色竖瞳", "青色瞳孔"], "蓝": ["蓝瞳", "冰蓝竖瞳", "蓝色瞳孔"], "红": ["红瞳", "赤瞳", "血瞳", "猩红瞳"], "紫": ["紫瞳", "紫色瞳孔"], "绿": ["绿瞳", "翠绿瞳"], "银": ["银瞳", "白瞳"], "琥珀": ["琥珀瞳"]};
+const H3_FORBIDDEN_NEGATIONS = ["禁止", "严禁", "无字幕", "无水印", "无背景音乐", "无音乐", "无UI", "无文字"];
+
+let currentPresetIdx = 0;
+let currentMode = "full";
+let spec = deepClone(PRESETS[0].data);
+
+function deepClone(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+function sent(s) {
+  s = (s || "").trim();
+  if (!s) return "";
+  return /[。！？.!?）)」』]$/.test(s) ? s : s + "。";
+}
+function splitList(s) {
+  return (s || "").split(/[，,、\n]+/).map(x => x.trim()).filter(Boolean);
+}
+function escapeRegExp(s) {
+  return (s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function eyeFamily(eyeText) {
+  if (!eyeText) return null;
+  for (const [fam, toks] of Object.entries(EYE_COLOR_FAMILIES)) {
+    if (eyeText.includes(fam) || toks.some(t => eyeText.includes(t))) return fam;
+  }
+  return null;
+}
+
+function buildCtx(sp) {
+  const cA = sp.characters.A;
+  const cB = sp.characters.B;
+  const sc = sp.scene;
+  return {
+    A_NAME: cA.name || "角色A",
+    B_NAME: cB.name || "角色B",
+    A_EYE: cA.eye_feature || "",
+    B_EYE: cB.eye_feature || "",
+    A_COLORS: (cA.palette || []).join("与"),
+    B_COLORS: (cB.palette || []).join("与"),
+    GROUND: sc.ground_medium || "",
+    AIR: sc.air_particles || "",
+    ULT_MOTIF: cA.ultimate_motif || "",
+  };
+}
+function interp(txt, ctx) {
+  let out = txt || "";
+  for (const [k, v] of Object.entries(ctx)) {
+    out = out.split("{{" + k + "}}").join(v);
+  }
+  return out;
+}
+
+function h3Clean(txt) {
+  let t = txt || "";
+  const reps = [
+    ["无背景音乐、无音乐，仅使用动作同步音效。", "仅保留纯净动作同步实景音效。"],
+    ["无背景音乐、无音乐，仅使用动作同步音效", "仅保留纯净动作同步实景音效"],
+    ["纯画面输出，无字幕、无UI、无水印、无背景音乐、无音乐。", "纯净无字电影直出画面，画面干净。"],
+    ["无武器，", "徒手格斗，"],
+    ["无武器。", "徒手格斗。"],
+    ["无武器", "徒手格斗"],
+    ["无碰撞；", "纯收招定格（双方无新交锋）；"],
+    ["无碰撞。", "纯收招定格（双方无新交锋）。"],
+    ["绝不拉远", "保持微距锁定"],
+    ["绝不玄幻飘浮", "脚踏实地、贴地发力"],
+    ["禁止", "避免出现"],
+    ["严禁", "保持克制，"],
+  ];
+  for (const [o, n] of reps) t = t.split(o).join(n);
+  for (const bad of ["无字幕、", "无UI、", "无水印、", "无背景音乐、", "无音乐、", "无字幕", "无UI", "无水印", "无背景音乐", "无音乐", "禁止", "严禁"]) {
+    t = t.split(bad).join("");
+  }
+  return t.replace(/[，、]{2,}/g, "，").trim();
+}
+
+function resolveStyle(sp) {
+  const pack = deepClone(STYLE_PACKS[sp.style_pack] || STYLE_PACKS.custom);
+  const ovr = sp.style_override || {};
+  for (const [k, v] of Object.entries(ovr)) {
+    if (v && typeof v === "string" && v.trim()) pack[k] = v.trim();
+  }
+  return pack;
+}
+
+function buildLinkedNegative(sp, style) {
+  const sc = sp.scene;
+  const cA = sp.characters.A;
+  const cB = sp.characters.B;
+  const ctx = buildCtx(sp);
+  const bans = [...BASE_UNIVERSAL_NEGATIVE, ...(style.style_negative_bans || [])];
+  if (sc.ground_medium) bans.push(`禁止${sc.ground_medium}无受击物理反馈`);
+  if (sc.air_particles) bans.push(`禁止${sc.air_particles}静止不动`);
+  if ((cA.palette || []).length) bans.push(`禁止${cA.name}的特效偏离${cA.palette.join("与")}主色调`);
+  if ((cB.palette || []).length) bans.push(`禁止${cB.name}的特效偏离${cB.palette.join("与")}色调或与${cA.name}撞色`);
+  if (cA.ultimate_motif) bans.push(`禁止大招缺少${cA.ultimate_motif}核心视觉意象`);
+  if (sp.vfx.trail_whitelist_ban) bans.push(interp(sp.vfx.trail_whitelist_ban, ctx).replace(/。+$/, ""));
+  for (const x of (sp.negative?.extra_bans || [])) bans.push(x);
+  const seen = new Set();
+  const out = [];
+  for (const b of bans) {
+    const clean = (b || "").trim().replace(/。+$/, "");
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+function compileHeader(sp, style, ctx, h3) {
+  const vfx = sp.vfx;
+  const sc = sp.scene;
+  const cA = sp.characters.A;
+  const cB = sp.characters.B;
+  const r = vfx.ratio;
+  const ratioStr = `流体（气浪、能量流）${r.fluid}%+粒子（尘雾、碎屑、光点）${r.particle}%+环境飘浮物（${sc.air_particles || "环境粒子"}）${r.env}%`;
+  const renderBase = h3 ? (style.render_base_h3 || style.render_base) : style.render_base;
+  const sfxDesc = (sc.sfx_list || []).join("、");
+  const sfxLine = h3
+    ? `音效总述：仅使用动作同步实景音效，包括${sfxDesc}，所有音效随动作瞬间触发。`
+    : `音效总述：无背景音乐、无音乐，仅使用动作同步音效。包括${sfxDesc}。所有音效随动作瞬间触发。`;
+
+  const trailBanPart = h3 ? "" : sent(interp(vfx.trail_whitelist_ban || "", ctx));
+  const collPart = h3 ? "" : `三级碰撞：${style.collisions["轻碰撞"]}${style.collisions["重碰撞"]}${style.collisions["大招爆发"]}`;
+
+  const line1 =
+    `【全局前置设定】${sent(renderBase)}` +
+    `镜头语言：${sent(style.camera_language)}` +
+    `动作强化：${sent(style.speed_lexicon)}` +
+    `场景氛围：${sent(sc.description)}` +
+    `人物质感：${sent(style.character_texture)}` +
+    `特效配比：${ratioStr}。` +
+    `主角色彩：${cA.name}的爆发能量与拖尾特效为${(cA.palette || []).join("与")}组合；` +
+    `${cB.name}的受击/对抗特效为${(cB.palette || []).join("与")}色调。` +
+    `拖尾特效：${sent(interp(vfx.hero_trail_rule, ctx))}${sent(interp(vfx.villain_trail_rule, ctx))}` +
+    trailBanPart + collPart + sfxLine;
+
+  const line2 = `【场景设定】${sent(sc.description)}${sent(sc.lighting || "")}`;
+
+  const refA = cA.ref_img ? `参考图${cA.ref_img}，` : "";
+  const refB = cB.ref_img ? `参考图${cB.ref_img}，` : "";
+  const wA = h3 ? h3Clean(cA.weapon_or_style) : cA.weapon_or_style;
+  const wB = h3 ? h3Clean(cB.weapon_or_style) : cB.weapon_or_style;
+  const line3 =
+    `【人物详细设定】` +
+    `【角色A：${cA.name}】（${cA.role_tag || "主攻"}）${refA}` +
+    `${cA.species_build}，${cA.appearance}，${cA.eye_feature}。` +
+    `身穿${cA.outfit_props}。${sent(wA)}大招时${sent(cA.ultimate_motif)}` +
+    `【角色B：${cB.name}】（${cB.role_tag || "受击"}）${refB}` +
+    `${cB.species_build}，${cB.appearance}，${cB.eye_feature}。` +
+    `身穿${cB.outfit_props}。${sent(wB)}${sent(cB.reaction_state || "")}`;
+
+  const arr = [line1, line2, line3];
+  return h3 ? arr.map(h3Clean) : arr;
+}
+
+function compileShot(s, ctx, h3) {
+  const actionsTxt = (s.actions || []).map((a, i) => `动作${i + 1}：${interp(a, ctx)}`).join("；");
+  let fxPrefix = s.fx_level;
+  if (h3 && fxPrefix === "无碰撞") fxPrefix = "纯收招定格";
+  const block =
+    `[镜头${s.id}] ${s.start}-${s.end}s | ${s.title}` +
+    `【复合运镜】${sent(interp(s.camera, ctx))}` +
+    `【位置与朝向】${sent(interp(s.position, ctx))}` +
+    `【极速动势与拆招】${sent(actionsTxt)}` +
+    `【面部表情】${sent(interp(s.expression, ctx))}` +
+    `【锚定特效与碰撞】${fxPrefix}；${sent(interp(s.fx_detail, ctx))}` +
+    `【环境反馈】${sent(interp(s.env_feedback, ctx))}`;
+  return h3 ? h3Clean(block) : block;
+}
+
+function groupShots(shots, maxDur, maxCount) {
+  const groups = [];
+  let cur = [];
+  let curDur = 0;
+  for (const s of shots) {
+    const sd = Math.round((Number(s.end) - Number(s.start)) * 100) / 100;
+    if (cur.length && (curDur + sd > maxDur + 0.01 || cur.length >= maxCount)) {
+      groups.push(cur);
+      cur = [s];
+      curDur = sd;
+    } else {
+      cur.push(s);
+      curDur += sd;
+    }
+  }
+  if (cur.length) groups.push(cur);
+  return groups;
+}
+
+function compileSpec(sp, mode) {
+  const style = resolveStyle(sp);
+  const ctx = buildCtx(sp);
+  const shots = sp.shots || [];
+  if (mode === "full") {
+    const out = compileHeader(sp, style, ctx, false);
+    const shotLines = shots.map(s => compileShot(s, ctx, false));
+    out.push("【逐镜头分镜】\n" + shotLines.join("\n"));
+    const neg = buildLinkedNegative(sp, style);
+    out.push("【统一负面提示词】" + neg.join("；") + "。");
+    return out.join("\n\n") + "\n";
+  }
+  if (mode === "split") {
+    const groups = groupShots(shots, 10.0, 4);
+    const neg = buildLinkedNegative(sp, style);
+    const cards = groups.map((grp, idx) => {
+      const t0 = grp[0].start;
+      const t1 = grp[grp.length - 1].end;
+      const header = compileHeader(sp, style, ctx, false);
+      let anchor = "";
+      if (idx > 0) {
+        const prevLast = groups[idx - 1][groups[idx - 1].length - 1];
+        anchor = `\n【跨卡承接锚点】承接上一卡末镜[镜头${prevLast.id} ${prevLast.title}]结束态势：${sent(interp(prevLast.position, ctx))}${sent(interp(prevLast.env_feedback, ctx))}`;
+      }
+      const shotLines = grp.map(s => compileShot(s, ctx, false));
+      return (
+        `========== 分段卡 ${idx + 1}/${groups.length}（${t0}–${t1}s · 共${grp.length}镜） ==========\n` +
+        header.join("\n") + anchor +
+        "\n【逐镜头分镜】\n" + shotLines.join("\n") +
+        "\n【统一负面提示词】" + neg.join("；") + "。"
+      );
+    });
+    return cards.join("\n\n") + "\n";
+  }
+  // h3
+  const groups = groupShots(shots, 5.2, 2);
+  const cards = groups.map((grp, idx) => {
+    const t0 = grp[0].start;
+    const t1 = grp[grp.length - 1].end;
+    const dur = Math.round((t1 - t0) * 100) / 100;
+    const header = compileHeader(sp, style, ctx, true);
+    let anchor = "";
+    if (idx > 0) {
+      const prevLast = groups[idx - 1][groups[idx - 1].length - 1];
+      anchor = `\n【前镜衔接状态】紧接上一镜[镜头${prevLast.id} ${prevLast.title}]结束位置与动作惯性：${sent(h3Clean(interp(prevLast.position, ctx)))}`;
+    }
+    const shotLines = grp.map(s => compileShot(s, ctx, true));
+    return (
+      `========== A机 MiniMax H3 短卡 ${idx + 1}/${groups.length}（${t0}–${t1}s · 建议时长 ${dur}s · 零否定词净版） ==========\n` +
+      header.join("\n") + anchor +
+      "\n【逐镜头分镜】\n" + shotLines.join("\n")
+    );
+  });
+  return cards.join("\n\n") + "\n";
+}
+
+function lintSpec(sp, mode) {
+  const R = [];
+  const add = (lv, code, msg) => R.push([lv, code, msg]);
+  const style = resolveStyle(sp);
+  const ctx = buildCtx(sp);
+  const compiled = compileSpec(sp, mode);
+  const shots = sp.shots || [];
+
+  // G1
+  const r = sp.vfx.ratio;
+  const rsum = Number(r.fluid || 0) + Number(r.particle || 0) + Number(r.env || 0);
+  add(rsum === 100 ? "PASS" : "ERROR", "G1 特效配比", `流体${r.fluid}%+粒子${r.particle}%+环境${r.env}% = ${rsum}%`);
+
+  // G2
+  const palA = new Set((sp.characters.A.palette || []).map(x => x.trim()).filter(Boolean));
+  const palB = new Set((sp.characters.B.palette || []).map(x => x.trim()).filter(Boolean));
+  const overlap = [...palA].filter(x => palB.has(x));
+  add(overlap.length ? "ERROR" : "PASS", "G2 双色板隔离", overlap.length ? `A/B 色板撞色：${overlap.join("、")}` : `A(${palA.size}色) 与 B(${palB.size}色) 无撞色`);
+
+  // G3
+  const bodyText = compileHeader(sp, style, ctx, mode === "h3").join("\n") + "\n" + shots.map(s => compileShot(s, ctx, mode === "h3")).join("\n");
+  const badTerms = (style.forbidden_in_body || []).filter(w => bodyText.includes(w));
+  add(badTerms.length ? "ERROR" : "PASS", "G3 Gate0画风物理", badTerms.length ? `当前画风[${style.label}]禁止混入：${badTerms.join("、")}` : `画风[${style.label}]物理词统一无串味`);
+
+  // G4
+  const eyeA = sp.characters.A.eye_feature || "";
+  const eyeB = sp.characters.B.eye_feature || "";
+  const famA = eyeFamily(eyeA);
+  const famB = eyeFamily(eyeB);
+  const drift = [];
+  if (famA || famB) {
+    const allowed = new Set([famA, famB].filter(Boolean));
+    for (const s of shots) {
+      const stext = compileShot(s, ctx, false);
+      for (const tok of EYE_COLOR_TOKENS) {
+        if (stext.includes(tok)) {
+          const tf = eyeFamily(tok);
+          if (tf && !allowed.has(tf)) drift.push(`镜头${s.id}出现[${tok}]，与设定[${eyeA}/${eyeB}]冲突`);
+        }
+      }
+    }
+  }
+  add(drift.length ? "ERROR" : "PASS", "G4 单源属性锁定", drift.length ? drift.join("；") : `瞳色等人物属性全镜一致（${eyeA}）`);
+
+  // T1
+  const tErrs = [];
+  let curT = 0;
+  shots.forEach((s, idx) => {
+    const i = idx + 1;
+    if (Number(s.id) !== i) tErrs.push(`镜头编号应为${i}，实为${s.id}`);
+    const st = Number(s.start), en = Number(s.end);
+    if (Math.abs(st - curT) > 0.01) tErrs.push(`镜头${i}起点${st}s ≠ 上镜终点${curT}s`);
+    if (en <= st) tErrs.push(`镜头${i}终点${en}s ≤ 起点${st}s`);
+    curT = en;
+  });
+  add(tErrs.length ? "ERROR" : "PASS", "T1 时间轴连续", tErrs.length ? tErrs.join("；") : `${shots.length}镜 0→${Math.round(curT * 100) / 100}s 无断档`);
+
+  // T2
+  const overActs = [];
+  for (const s of shots) {
+    const n = (s.actions || []).filter(a => String(a || "").trim()).length;
+    if (n === 0 || n > 3) overActs.push(`镜头${s.id}(${n}个动作)`);
+  }
+  add(overActs.length ? "ERROR" : "PASS", "T2 单镜动作密度", overActs.length ? `动作数需在 1–3 之间：${overActs.join("、")}` : "全部镜块动作数 1–3，节奏可控");
+
+  // T3
+  const nonUltFlash = [];
+  let streak = 0, maxStreak = 0;
+  for (const s of shots) {
+    const lv = s.fx_level || "";
+    const fx = interp(s.fx_detail || "", ctx);
+    if (fx.includes("全屏") && fx.includes("冲击帧") && lv !== "大招爆发") nonUltFlash.push(`镜头${s.id}(${lv})`);
+    if (lv === "重碰撞") { streak++; maxStreak = Math.max(maxStreak, streak); } else streak = 0;
+  }
+  if (nonUltFlash.length) add("ERROR", "T3 碰撞剂量守卫", `非大招镜越级使用全屏冲击帧：${nonUltFlash.join("、")}`);
+  else if (maxStreak >= 4) add("WARN", "T3 碰撞剂量守卫", `连续${maxStreak}镜均为[重碰撞]，建议插入轻碰撞或呼吸停顿`);
+  else add("PASS", "T3 碰撞剂量守卫", `大招与轻/重碰撞剂量分配合理（最大连重${maxStreak}镜）`);
+
+  // T4
+  const nA = sp.characters.A.name || "A", nB = sp.characters.B.name || "B";
+  const relRe = new RegExp(`背对(?!镜头|画面)(?:[AB]|${escapeRegExp(nA)}|${escapeRegExp(nB)})`);
+  const relHits = [];
+  for (const s of shots) {
+    const joined = interp((s.position || "") + " " + (s.actions || []).join(" "), ctx);
+    if (relRe.test(joined)) relHits.push(`镜头${s.id}`);
+  }
+  add(relHits.length ? "WARN" : "PASS", "T4 镜头参照朝向", relHits.length ? `${relHits.join("、")}使用相对朝向『背对角色』，建议改为『背对镜头』` : "朝向均采用镜头参照系或清晰方位");
+
+  // N1
+  if (mode !== "h3") {
+    const negStr = buildLinkedNegative(sp, style).join("；");
+    const ground = sp.scene.ground_medium || "";
+    const air = sp.scene.air_particles || "";
+    const palStr = (sp.characters.A.palette || []).join("");
+    const ult = sp.characters.A.ultimate_motif || "";
+    const stale = [];
+    if (negStr.includes("水面") && !ground.includes("水") && !(sp.scene.description || "").includes("水")) stale.push("水面");
+    if (negStr.includes("落叶") && !air.includes("叶") && !(sp.scene.description || "").includes("叶")) stale.push("落叶");
+    if (negStr.includes("青白") && (!palStr.includes("青") || !palStr.includes("白"))) stale.push("青白");
+    if (negStr.includes("梵文") && !ult.includes("梵文")) stale.push("梵文");
+    add(stale.length ? "ERROR" : "PASS", "N1 负面联动防残留", stale.length ? `负面词残留旧题材词：${stale.join("、")}` : "负面提示词与当前场景/色板/大招完全同步");
+  } else {
+    add("PASS", "N1 负面联动防残留", "H3 模式自动省略统一负面段落");
+  }
+
+  // H1
+  if (mode === "h3") {
+    const leaks = H3_FORBIDDEN_NEGATIONS.filter(w => compiled.includes(w));
+    add(leaks.length ? "ERROR" : "PASS", "H1 H3零否定词", leaks.length ? `H3 输出残留否定词：${leaks.join("、")}` : "H3 输出 0 否定词残留，符合本地 H3 契约");
+  } else {
+    add("PASS", "H1 H3零否定词", `当前为 ${mode} 模式（即梦/Seedance 允许统一负面）`);
+  }
+
+  return R;
+}
+
+// ---------------------------------------------------------------------------
+// UI Binding & Rendering
+// ---------------------------------------------------------------------------
+
+const el = id => document.getElementById(id);
+
+function initControls() {
+  const pb = el("presetButtons");
+  pb.innerHTML = "";
+  PRESETS.forEach((p, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn btn-sm" + (idx === currentPresetIdx ? " active" : "");
+    btn.textContent = p.data.meta.title.split("（")[0];
+    btn.title = p.data.meta.title;
+    btn.onclick = () => {
+      currentPresetIdx = idx;
+      spec = deepClone(PRESETS[idx].data);
+      renderAll();
+    };
+    pb.appendChild(btn);
+  });
+
+  const sel = el("stylePackSelect");
+  sel.innerHTML = "";
+  for (const [id, info] of Object.entries(STYLE_PACKS)) {
+    const opt = document.createElement("option");
+    opt.value = id;
+    opt.textContent = info.label;
+    sel.appendChild(opt);
+  }
+  sel.onchange = () => {
+    spec.style_pack = sel.value;
+    if (el("autoLinkStyle").checked) {
+      delete spec.style_override;
+      const pk = STYLE_PACKS[spec.style_pack] || STYLE_PACKS.custom;
+      spec.vfx.hero_trail_rule = `{{A_NAME}}的招式动作带出{{A_COLORS}}光影轨迹，呈现${pk.trail_style}`;
+      spec.vfx.villain_trail_rule = `{{B_NAME}}受击退散时飞溅${pk.trail_style}对应的{{B_COLORS}}碎屑与反馈`;
+    }
+    fillFormFromSpec();
+    updateOutputAndLint();
+  };
+
+  el("btnResetPreset").onclick = () => {
+    spec = deepClone(PRESETS[currentPresetIdx].data);
+    renderAll();
+  };
+
+  el("btnExportJson").onclick = () => {
+    const blob = new Blob([JSON.stringify(spec, null, 2)], { type: "application/json;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = (spec.meta.title || "prompt_spec").replace(/[\\/:*?"<>|]/g, "_") + ".json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  el("btnImportJson").onclick = () => el("fileImportInput").click();
+  el("fileImportInput").onchange = e => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        spec = JSON.parse(String(ev.target.result));
+        renderAll();
+      } catch (err) {
+        alert("JSON 解析失败：" + err.message);
+      }
+    };
+    reader.readAsText(f, "utf-8");
+    e.target.value = "";
+  };
+
+  document.querySelectorAll("#modeTabs button").forEach(btn => {
+    btn.onclick = () => {
+      currentMode = btn.dataset.mode;
+      document.querySelectorAll("#modeTabs button").forEach(b => b.classList.toggle("active", b === btn));
+      updateOutputAndLint();
+    };
+  });
+
+  document.querySelectorAll("[data-rhythm]").forEach(btn => {
+    btn.onclick = () => applyRhythmSkeleton(btn.dataset.rhythm);
+  });
+
+  el("btnAddShot").onclick = () => {
+    const lastEnd = spec.shots.length ? Number(spec.shots[spec.shots.length - 1].end) : 0;
+    spec.shots.push({
+      id: spec.shots.length + 1,
+      start: lastEnd,
+      end: Math.round((lastEnd + 2.5) * 100) / 100,
+      title: "新增追击镜块",
+      fx_level: "重碰撞",
+      camera: "焦距24mm→18mm；低仰拍高速跟进。",
+      position: "{{A_NAME}}在画面左侧发起攻势；{{B_NAME}}在画面右侧迎击。",
+      actions: ["{{A_NAME}}踩踏{{GROUND}}瞬间欺身突进", "{{A_NAME}}爆发重击命中{{B_NAME}}"],
+      expression: "{{A_NAME}}{{A_EYE}}凌厉专注；{{B_NAME}}{{B_EYE}}咬牙受创。",
+      fx_detail: "爆发{{A_COLORS}}冲击波与飞散粒子。",
+      env_feedback: "{{GROUND}}飞溅，{{AIR}}被气浪翻卷。",
+    });
+    renderShots();
+    updateOutputAndLint();
+  };
+
+  el("btnCopy").onclick = async () => {
+    const txt = el("outputPrompt").value;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(txt);
+      } else {
+        throw new Error("fallback");
+      }
+    } catch {
+      const ta = el("outputPrompt");
+      ta.focus();
+      ta.select();
+      document.execCommand("copy");
+    }
+    el("copyFeedback").textContent = "已复制到剪贴板 ✓";
+    setTimeout(() => { el("copyFeedback").textContent = ""; }, 2200);
+  };
+
+  el("btnDownloadTxt").onclick = () => {
+    const txt = el("outputPrompt").value;
+    const blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(spec.meta.title || "prompt").replace(/[\\/:*?"<>|]/g, "_")}_${currentMode}.txt`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  bindTextInputs();
+}
+
+function bindTextInputs() {
+  const map = [
+    ["metaTitle", v => spec.meta.title = v],
+    ["styleRenderBase", v => { spec.style_override = spec.style_override || {}; spec.style_override.render_base = v; }],
+    ["styleCameraLang", v => { spec.style_override = spec.style_override || {}; spec.style_override.camera_language = v; }],
+    ["styleCharTex", v => { spec.style_override = spec.style_override || {}; spec.style_override.character_texture = v; }],
+    ["sceneName", v => spec.scene.name = v],
+    ["sceneLighting", v => spec.scene.lighting = v],
+    ["sceneDesc", v => spec.scene.description = v],
+    ["sceneGround", v => spec.scene.ground_medium = v],
+    ["sceneAir", v => spec.scene.air_particles = v],
+    ["sceneSfx", v => spec.scene.sfx_list = splitList(v)],
+    ["aName", v => spec.characters.A.name = v],
+    ["aRoleTag", v => spec.characters.A.role_tag = v],
+    ["aEye", v => spec.characters.A.eye_feature = v],
+    ["aRef", v => spec.characters.A.ref_img = v],
+    ["aSpecies", v => spec.characters.A.species_build = v],
+    ["aAppear", v => spec.characters.A.appearance = v],
+    ["aOutfit", v => spec.characters.A.outfit_props = v],
+    ["aWeapon", v => spec.characters.A.weapon_or_style = v],
+    ["aUlt", v => spec.characters.A.ultimate_motif = v],
+    ["aPalette", v => spec.characters.A.palette = splitList(v)],
+    ["bName", v => spec.characters.B.name = v],
+    ["bRoleTag", v => spec.characters.B.role_tag = v],
+    ["bEye", v => spec.characters.B.eye_feature = v],
+    ["bRef", v => spec.characters.B.ref_img = v],
+    ["bSpecies", v => spec.characters.B.species_build = v],
+    ["bAppear", v => spec.characters.B.appearance = v],
+    ["bOutfit", v => spec.characters.B.outfit_props = v],
+    ["bWeapon", v => spec.characters.B.weapon_or_style = v],
+    ["bReaction", v => spec.characters.B.reaction_state = v],
+    ["bPalette", v => spec.characters.B.palette = splitList(v)],
+    ["ratioFluid", v => spec.vfx.ratio.fluid = Number(v || 0)],
+    ["ratioParticle", v => spec.vfx.ratio.particle = Number(v || 0)],
+    ["ratioEnv", v => spec.vfx.ratio.env = Number(v || 0)],
+    ["heroTrail", v => spec.vfx.hero_trail_rule = v],
+    ["villainTrail", v => spec.vfx.villain_trail_rule = v],
+    ["trailBan", v => spec.vfx.trail_whitelist_ban = v],
+    ["extraBans", v => { spec.negative = spec.negative || {}; spec.negative.extra_bans = v.split(/\n+/).map(x => x.trim()).filter(Boolean); }],
+  ];
+  for (const [id, setter] of map) {
+    el(id).oninput = e => {
+      setter(e.target.value);
+      updateSummaries();
+      updateOutputAndLint();
+    };
+  }
+}
+
+function applyRhythmSkeleton(kind) {
+  const templates = {
+    "10_24": [
+      [0, 2.5, "极速切入・首击压制", "重碰撞"],
+      [2.5, 5, "反击失算・闪现破防", "轻碰撞"],
+      [5, 7.5, "凌空连击・二次击飞", "重碰撞"],
+      [7.5, 10, "勉强格挡・贴地扫腿", "轻碰撞"],
+      [10, 12.5, "近身高频连打", "重碰撞"],
+      [12.5, 15, "能量蓄势・阵法展开", "大招蓄力"],
+      [15, 17.5, "终结一击・全屏轰飞", "大招爆发"],
+      [17.5, 20, "砸地不起・风平浪静", "无碰撞"],
+      [20, 22, "收招缓步・取出信物", "无碰撞"],
+      [22, 24, "极近特写・冷傲定格", "无碰撞"],
+    ],
+    "6_15": [
+      [0, 2.5, "高速突进・首招碰撞", "轻碰撞"],
+      [2.5, 5, "近身压制・重击震退", "重碰撞"],
+      [5, 7.5, "追击破防・绝境失衡", "重碰撞"],
+      [7.5, 10, "全身蓄势・大招前兆", "大招蓄力"],
+      [10, 12.5, "终结大招・一击贯破", "大招爆发"],
+      [12.5, 15, "收招定格・环境回稳", "无碰撞"],
+    ],
+    "8_20": [
+      [0, 2.5, "试探对攻・擦身错位", "轻碰撞"],
+      [2.5, 5, "强敌反压・陷入险境", "重碰撞"],
+      [5, 7.5, "稳住下盘・闪避反夺", "轻碰撞"],
+      [7.5, 10, "近身贴打・扳回主动", "重碰撞"],
+      [10, 12.5, "连续追击・破除护体", "重碰撞"],
+      [12.5, 15, "大招蓄力・异象升腾", "大招蓄力"],
+      [15, 17.5, "逆转绝杀・轰碎防线", "大招爆发"],
+      [17.5, 20, "尘埃落定・主角定格", "无碰撞"],
+    ],
+  }[kind];
+  if (!templates) return;
+  spec.shots = templates.map((t, idx) => {
+    const old = spec.shots[idx];
+    return {
+      id: idx + 1,
+      start: t[0],
+      end: t[1],
+      title: t[2],
+      fx_level: t[3],
+      camera: old?.camera || "焦距24mm→18mm；低仰拍高速跟进。",
+      position: old?.position || "{{A_NAME}}在画面左侧发起攻势；{{B_NAME}}在画面右侧迎击。",
+      actions: old?.actions?.slice(0, 3) || ["{{A_NAME}}踩踏{{GROUND}}瞬间突进", "{{A_NAME}}凌厉出招命中{{B_NAME}}"],
+      expression: old?.expression || "{{A_NAME}}{{A_EYE}}冷厉锐利；{{B_NAME}}{{B_EYE}}咬牙吃痛。",
+      fx_detail: old?.fx_detail || `${t[3]}；带出{{A_COLORS}}特效与粒子爆散。`,
+      env_feedback: old?.env_feedback || "{{GROUND}}剧烈飞溅，{{AIR}}被气浪翻卷。",
+    };
+  });
+  renderShots();
+  updateSummaries();
+  updateOutputAndLint();
+}
+
+function fillFormFromSpec() {
+  const st = resolveStyle(spec);
+  el("stylePackSelect").value = spec.style_pack || "ue5_cg";
+  el("metaTitle").value = spec.meta.title || "";
+  el("styleRenderBase").value = st.render_base || "";
+  el("styleCameraLang").value = st.camera_language || "";
+  el("styleCharTex").value = st.character_texture || "";
+
+  el("sceneName").value = spec.scene.name || "";
+  el("sceneLighting").value = spec.scene.lighting || "";
+  el("sceneDesc").value = spec.scene.description || "";
+  el("sceneGround").value = spec.scene.ground_medium || "";
+  el("sceneAir").value = spec.scene.air_particles || "";
+  el("sceneSfx").value = (spec.scene.sfx_list || []).join("、");
+
+  const A = spec.characters.A, B = spec.characters.B;
+  el("aName").value = A.name || "";
+  el("aRoleTag").value = A.role_tag || "";
+  el("aEye").value = A.eye_feature || "";
+  el("aRef").value = A.ref_img || "";
+  el("aSpecies").value = A.species_build || "";
+  el("aAppear").value = A.appearance || "";
+  el("aOutfit").value = A.outfit_props || "";
+  el("aWeapon").value = A.weapon_or_style || "";
+  el("aUlt").value = A.ultimate_motif || "";
+  el("aPalette").value = (A.palette || []).join("、");
+
+  el("bName").value = B.name || "";
+  el("bRoleTag").value = B.role_tag || "";
+  el("bEye").value = B.eye_feature || "";
+  el("bRef").value = B.ref_img || "";
+  el("bSpecies").value = B.species_build || "";
+  el("bAppear").value = B.appearance || "";
+  el("bOutfit").value = B.outfit_props || "";
+  el("bWeapon").value = B.weapon_or_style || "";
+  el("bReaction").value = B.reaction_state || "";
+  el("bPalette").value = (B.palette || []).join("、");
+
+  el("ratioFluid").value = spec.vfx.ratio.fluid ?? 40;
+  el("ratioParticle").value = spec.vfx.ratio.particle ?? 40;
+  el("ratioEnv").value = spec.vfx.ratio.env ?? 20;
+  el("heroTrail").value = spec.vfx.hero_trail_rule || "";
+  el("villainTrail").value = spec.vfx.villain_trail_rule || "";
+  el("trailBan").value = spec.vfx.trail_whitelist_ban || "";
+  el("extraBans").value = (spec.negative?.extra_bans || []).join("\n");
+}
+
+function renderShots() {
+  const cont = el("shotsContainer");
+  cont.innerHTML = "";
+  const fxOptions = ["无碰撞", "轻碰撞", "重碰撞", "大招蓄力", "大招爆发"];
+  spec.shots.forEach((s, idx) => {
+    s.id = idx + 1;
+    const card = document.createElement("div");
+    card.className = "shot-card";
+
+    const head = document.createElement("div");
+    head.className = "shot-head";
+    head.innerHTML = `
+      <span class="shot-badge">镜头 ${s.id}</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button class="btn btn-sm" type="button" data-up="${idx}">↑ 上移</button>
+        <button class="btn btn-sm" type="button" data-dn="${idx}">↓ 下移</button>
+        <button class="btn btn-sm btn-danger" type="button" data-del="${idx}">删除</button>
+      </div>`;
+    card.appendChild(head);
+
+    const row1 = document.createElement("div");
+    row1.className = "grid-3";
+    row1.innerHTML = `
+      <div class="field"><label>起始秒(s)</label><input type="number" step="0.5" value="${s.start}" data-f="start" /></div>
+      <div class="field"><label>结束秒(s)</label><input type="number" step="0.5" value="${s.end}" data-f="end" /></div>
+      <div class="field"><label>碰撞分级</label>
+        <select data-f="fx_level">${fxOptions.map(o => `<option value="${o}" ${o === s.fx_level ? "selected" : ""}>${o}</option>`).join("")}</select>
+      </div>`;
+    card.appendChild(row1);
+
+    const row2 = document.createElement("div");
+    row2.className = "grid-2";
+    row2.innerHTML = `
+      <div class="field"><label>镜头小标题</label><input type="text" value="${escapeHtml(s.title)}" data-f="title" /></div>
+      <div class="field"><label>位置与朝向（建议镜头参照系）</label><input type="text" value="${escapeHtml(s.position)}" data-f="position" /></div>`;
+    card.appendChild(row2);
+
+    const camField = document.createElement("div");
+    camField.className = "field";
+    camField.innerHTML = `<label>复合运镜</label><input type="text" value="${escapeHtml(s.camera)}" data-f="camera" />`;
+    card.appendChild(camField);
+
+    const actWrap = document.createElement("div");
+    actWrap.className = "field";
+    actWrap.innerHTML = `<label>极速动势拆招（建议 1–3 个动作）</label>`;
+    const actList = document.createElement("div");
+    actList.className = "shot-actions-list";
+    (s.actions || []).forEach((a, ai) => {
+      const ar = document.createElement("div");
+      ar.className = "action-row";
+      ar.innerHTML = `<span class="action-num">动作${ai + 1}</span><input type="text" value="${escapeHtml(a)}" data-act="${ai}" /><button class="btn btn-sm btn-danger" type="button" data-actdel="${ai}">删</button>`;
+      actList.appendChild(ar);
+    });
+    const addActBtn = document.createElement("button");
+    addActBtn.type = "button";
+    addActBtn.className = "btn btn-sm";
+    addActBtn.style.alignSelf = "flex-start";
+    addActBtn.textContent = "+ 添加动作";
+    addActBtn.onclick = () => {
+      s.actions = s.actions || [];
+      s.actions.push("{{A_NAME}}补上一记追击");
+      renderShots();
+      updateOutputAndLint();
+    };
+    actWrap.appendChild(actList);
+    actWrap.appendChild(addActBtn);
+    card.appendChild(actWrap);
+
+    const row3 = document.createElement("div");
+    row3.className = "grid-2";
+    row3.innerHTML = `
+      <div class="field"><label>面部表情</label><input type="text" value="${escapeHtml(s.expression)}" data-f="expression" /></div>
+      <div class="field"><label>锚定特效细则</label><input type="text" value="${escapeHtml(s.fx_detail)}" data-f="fx_detail" /></div>`;
+    card.appendChild(row3);
+
+    const envField = document.createElement("div");
+    envField.className = "field";
+    envField.innerHTML = `<label>环境反馈</label><input type="text" value="${escapeHtml(s.env_feedback)}" data-f="env_feedback" />`;
+    card.appendChild(envField);
+
+    // Event bindings inside card
+    card.querySelectorAll("[data-f]").forEach(inp => {
+      inp.oninput = () => {
+        const f = inp.dataset.f;
+        s[f] = (f === "start" || f === "end") ? Number(inp.value) : inp.value;
+        updateSummaries();
+        updateOutputAndLint();
+      };
+    });
+    card.querySelectorAll("[data-act]").forEach(inp => {
+      inp.oninput = () => {
+        s.actions[Number(inp.dataset.act)] = inp.value;
+        updateOutputAndLint();
+      };
+    });
+    card.querySelectorAll("[data-actdel]").forEach(btn => {
+      btn.onclick = () => {
+        s.actions.splice(Number(btn.dataset.actdel), 1);
+        renderShots();
+        updateOutputAndLint();
+      };
+    });
+    card.querySelector(`[data-up="${idx}"]`).onclick = () => {
+      if (idx === 0) return;
+      [spec.shots[idx - 1], spec.shots[idx]] = [spec.shots[idx], spec.shots[idx - 1]];
+      renderShots();
+      updateOutputAndLint();
+    };
+    card.querySelector(`[data-dn="${idx}"]`).onclick = () => {
+      if (idx === spec.shots.length - 1) return;
+      [spec.shots[idx], spec.shots[idx + 1]] = [spec.shots[idx + 1], spec.shots[idx]];
+      renderShots();
+      updateOutputAndLint();
+    };
+    card.querySelector(`[data-del="${idx}"]`).onclick = () => {
+      spec.shots.splice(idx, 1);
+      renderShots();
+      updateSummaries();
+      updateOutputAndLint();
+    };
+
+    cont.appendChild(card);
+  });
+}
+
+function escapeHtml(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function updateSummaries() {
+  const st = resolveStyle(spec);
+  el("sumStyle").textContent = st.label;
+  el("sumScene").textContent = spec.scene.name || "";
+  el("sumChars").textContent = `${spec.characters.A.name} (${spec.characters.A.eye_feature}) vs ${spec.characters.B.name}`;
+  const r = spec.vfx.ratio;
+  const rsum = Number(r.fluid || 0) + Number(r.particle || 0) + Number(r.env || 0);
+  el("sumVfx").textContent = `合计 ${rsum}%`;
+  const totalT = spec.shots.length ? spec.shots[spec.shots.length - 1].end : 0;
+  el("sumShots").textContent = `${spec.shots.length} 镜 · 总长 ${totalT}s`;
+}
+
+function updateOutputAndLint() {
+  const out = compileSpec(spec, currentMode);
+  el("outputPrompt").value = out;
+  const totalT = spec.shots.length ? spec.shots[spec.shots.length - 1].end : 0;
+  el("outputStats").textContent = `模式：${currentMode.toUpperCase()} ｜ ${spec.shots.length} 镜 / ${totalT}s ｜ ${out.length} 字`;
+
+  const results = lintSpec(spec, currentMode);
+  const errs = results.filter(r => r[0] === "ERROR").length;
+  const warns = results.filter(r => r[0] === "WARN").length;
+  const passes = results.filter(r => r[0] === "PASS").length;
+
+  el("lintBadges").innerHTML = `
+    <span class="pill pill-pass">通过 ${passes}</span>
+    <span class="pill pill-warn">警告 ${warns}</span>
+    <span class="pill pill-err">错误 ${errs}</span>`;
+
+  const list = el("lintList");
+  list.innerHTML = "";
+  for (const [lv, code, msg] of results) {
+    const div = document.createElement("div");
+    div.className = "lint-item " + lv;
+    div.innerHTML = `<span class="lint-tag">[${lv}]</span><div><strong>${escapeHtml(code)}</strong>：${escapeHtml(msg)}</div>`;
+    list.appendChild(div);
+  }
+}
+
+function renderAll() {
+  document.querySelectorAll("#presetButtons button").forEach((b, i) => b.classList.toggle("active", i === currentPresetIdx));
+  fillFormFromSpec();
+  renderShots();
+  updateSummaries();
+  updateOutputAndLint();
+}
+
+initControls();
+renderAll();
+</script>
+</body>
+</html>
